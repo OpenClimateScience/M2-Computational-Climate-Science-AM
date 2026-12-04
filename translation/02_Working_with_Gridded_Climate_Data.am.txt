@@ -1,0 +1,765 @@
+<<<SEG c0 markdown>>>
+<!-- EN
+# M2.2 - Working with Gridded Climate Data
+
+*Part of:* [**Computational Climate Science**](https://github.com/OpenClimateScience/M2-Computational-Climate-Science) | **Previous Lesson** | **Next Lesson**
+-->
+# M2.2 - ከፍርግርጋዊ የአየር ንብረት መረጃ ጋር መሥራት
+
+*የሞጁሉ አካል፦* [**የኮምፒውተር የአየር ንብረት ሳይንስ**](https://github.com/OpenClimateScience/M2-Computational-Climate-Science) | **ያለፈው ትምህርት** | **ቀጣዩ ትምህርት**
+
+<<<SEG c1 markdown>>>
+<!-- EN
+**Contents:**
+
+- [Conceptual and computational constraints](#Conceptual-and-computational-constraints)
+- [A terrestrial water storage (TWS) time series](#A-terrestrial-water-storage-(TWS)-time-series)
+  - [Accessing `xarray` variables](#Accessing-xarray-variables)
+- [Thinking about multi-dimensional arrays](#Thinking-about-multi-dimensional-arrays)
+  - [Updating coordinate systems](#Updating-coordinate-systems)
+- [Indexing a multi-dimensional array](#Indexing-a-multi-dimensional-array)
+- [Aggregating along the axis of a multi-dimensional array](#Aggregating-along-the-axis-of-a-multi-dimensional-array)
+- [Resampling a time series](#Resampling-a-time-series)
+  - [Handling missing data](#Handling-missing-data)
+- [Visualizing variation over space](#Visualizing-variation-over-space)
+- [Summary](#Summary)
+-->
+**ማውጫ፦**
+
+- [የፅንሰ-ሐሳብና የኮምፒውተር ስሌት ገደቦች](#Conceptual-and-computational-constraints)
+- [የየብስ ውሃ ክምችት (TWS) የጊዜ ተከታታይ መረጃ](#A-terrestrial-water-storage-(TWS)-time-series)
+  - [የ`xarray` ተለዋዋጮችን ማግኘት](#Accessing-xarray-variables)
+- [ስለ ባለብዙ ልኬት አሬዮች ማሰብ](#Thinking-about-multi-dimensional-arrays)
+  - [የመጋጠሚያ ሥርዓቶችን ማስተካከል](#Updating-coordinate-systems)
+- [ባለብዙ ልኬት አሬይን ኢንዴክስ ማድረግ](#Indexing-a-multi-dimensional-array)
+- [በባለብዙ ልኬት አሬይ ዘንግ ላይ ማጠቃለል](#Aggregating-along-the-axis-of-a-multi-dimensional-array)
+- [የጊዜ ተከታታይ መረጃን ዳግም ማጠቃለል](#Resampling-a-time-series)
+  - [የጎደለ መረጃን ማስተናገድ](#Handling-missing-data)
+- [በቦታ ላይ ያለውን ልዩነት በምስል ማሳየት](#Visualizing-variation-over-space)
+- [ማጠቃለያ](#Summary)
+
+<<<SEG c2 markdown>>>
+<!-- EN
+## Conceptual and computational constraints
+
+As computer technology improves and more satellite-based datasets are available, the size, complexity, and frequency of climate data are increasing rapidly. This can lead to two problems for researchers and resources managers looking to use climate data. First, it can be difficult to conceptualize the size and scale of some climate datasets, leading to issues with data and project management (Jain et al. 2022). Second, it can be difficult to process and analyze climate datasets that are sometimes too large to fit into computer memory or too complex for tractable computation.
+
+In this lesson, we'll explore how to manage some of these issues. Because we're learning, we'll use a dataset that isn't as large or complex as others we might encounter, but it should serve as a good illustration of more difficult datasets and how to handle them.
+-->
+## የፅንሰ-ሐሳብና የኮምፒውተር ስሌት ገደቦች
+
+የኮምፒውተር ቴክኖሎጂ እየተሻሻለና በሳተላይት ላይ የተመሠረቱ የመረጃ ስብስቦች እየበዙ ሲሄዱ፣ የአየር ንብረት መረጃ መጠን፣ ውስብስብነትና ድግግሞሽ በፍጥነት እያደገ ነው። ይህም የአየር ንብረት መረጃን መጠቀም ለሚፈልጉ ተመራማሪዎችና የሀብት አስተዳዳሪዎች ሁለት ችግሮችን ሊያስከትል ይችላል። የመጀመሪያው፣ የአንዳንድ የአየር ንብረት የመረጃ ስብስቦችን መጠንና ስፋት በአእምሮ መሳል አስቸጋሪ ሊሆን ይችላል፤ ይህም በመረጃና በፕሮጀክት አስተዳደር ላይ ችግሮችን ያስከትላል (Jain et al. 2022)። ሁለተኛው፣ አንዳንድ የአየር ንብረት የመረጃ ስብስቦች በኮምፒውተሩ ሜሞሪ (memory) ውስጥ ለመግባት በጣም ትልቅ፣ ወይም በተመጣጣኝ ጊዜ ለማስላት በጣም ውስብስብ ስለሚሆኑ፣ እነሱን ማቀናበርና መተንተን ከባድ ሊሆን ይችላል።
+
+በዚህ ትምህርት ከእነዚህ ችግሮች አንዳንዶቹን እንዴት መቆጣጠር እንደምንችል እንዳስሳለን። ገና እየተማርን ስለሆነ፣ ወደፊት ሊያጋጥሙን ከሚችሉት የመረጃ ስብስቦች ያነሰና ብዙም ያልተወሳሰበ የመረጃ ስብስብ እንጠቀማለን፤ ቢሆንም ይበልጥ አስቸጋሪ የሆኑ የመረጃ ስብስቦችንና እነሱን እንዴት መያዝ እንደሚቻል በሚገባ ያሳየናል።
+
+<<<SEG c4 markdown>>>
+<!-- EN
+## A terrestrial water storage (TWS) time series
+
+To gain more experience working with gridded climate data, and particularly a time series of gridded climate data, we'll use a terrestrial water storage (TWS) dataset produced using data from two satellite missions: the Gravity Recovery and Climate Experiment (GRACE) mission and its successor, the GRACE Follow-On (GRACE-FO) mission.
+
+TWS includes all water on and under the land surface, in the form of snowpack, surface streams and reservoirs, and groundwater. [The TWS dataset we'll be working with from the GRACE and GRACE-FO missions](https://podaac.jpl.nasa.gov/dataset/TELLUS_GRAC-GRFO_MASCON_CRI_GRID_RL06.1_V3) has already been converted to *monthly anomalies.*
+
+&#x1F449; [Read more about GRACE/GRACE-FO data here.](https://grace.jpl.nasa.gov/about/faq/)
+
+Recall that *anomalies* are one way of representing variability around a long-term mean. They tell us something about how a particular data point (a particular day, month, or year) compares over time; e.g., is this an especially dry year?
+-->
+<a id="A-terrestrial-water-storage-(TWS)-time-series"></a>
+
+## የየብስ ውሃ ክምችት (TWS) የጊዜ ተከታታይ መረጃ
+
+ከፍርግርጋዊ (gridded) የአየር ንብረት መረጃ፣ በተለይም ከፍርግርጋዊ የአየር ንብረት መረጃ የጊዜ ተከታታይ (time series) ጋር በመሥራት ተጨማሪ ልምድ ለማግኘት፣ ከሁለት የሳተላይት ተልዕኮዎች በተገኘ መረጃ የተዘጋጀ የየብስ ውሃ ክምችት (terrestrial water storage, TWS) የመረጃ ስብስብ እንጠቀማለን። ተልዕኮዎቹ Gravity Recovery and Climate Experiment (GRACE) እና ተተኪው GRACE Follow-On (GRACE-FO) ናቸው።
+
+TWS በየብሱ ገጽ ላይና ከሥሩ የሚገኘውን ውሃ በሙሉ ያካትታል፤ ይህም የበረዶ ክምችትን፣ በገጸ ምድር ያሉ ጅረቶችንና የውሃ ማጠራቀሚያዎችን እንዲሁም የከርሰ ምድር ውሃን ይጨምራል። [የምንጠቀምበት፣ ከGRACE እና GRACE-FO ተልዕኮዎች የተገኘው የTWS የመረጃ ስብስብ](https://podaac.jpl.nasa.gov/dataset/TELLUS_GRAC-GRFO_MASCON_CRI_GRID_RL06.1_V3) ቀድሞውኑ ወደ *ወርሃዊ መዛባቶች (monthly anomalies)* ተቀይሯል።
+
+&#x1F449; [ስለ GRACE/GRACE-FO መረጃ ተጨማሪ እዚህ ያንብቡ።](https://grace.jpl.nasa.gov/about/faq/)
+
+*መዛባቶች* በረዥም ጊዜ አማካይ ዙሪያ ያለውን ተለዋዋጭነት ከምንገልጽባቸው መንገዶች አንዱ መሆናቸውን ያስታውሱ። አንድ የተወሰነ የመረጃ ነጥብ (አንድ የተወሰነ ቀን፣ ወር ወይም ዓመት) በጊዜ ሂደት ከሌሎቹ ጋር ሲነጻጸር ምን እንደሚመስል ይነግሩናል፤ ለምሳሌ፣ ይህ ዓመት በተለየ ሁኔታ ደረቅ ነበር ወይ?
+
+<<<SEG c5 markdown>>>
+<!-- EN
+#### &#x1F3AF; Best Practice
+
+*We're about to download some raw data! You know what to do.* Create a new folder called `GRACE` inside the `data_raw` folder.
+-->
+#### &#x1F3AF; ምርጥ ተሞክሮ (Best Practice)
+
+*ጥሬ መረጃ ልናወርድ ነው! ምን ማድረግ እንዳለብዎ ያውቃሉ።* በ`data_raw` ፎልደር ውስጥ `GRACE` የሚባል አዲስ ፎልደር ይፍጠሩ።
+
+<<<SEG c7 markdown>>>
+<!-- EN
+This dataset has been prepared as a single netCDF file.
+-->
+ይህ የመረጃ ስብስብ የተዘጋጀው እንደ አንድ ነጠላ የnetCDF ፋይል ነው።
+
+<<<SEG c9 markdown>>>
+<!-- EN
+**You may get an error message when trying to download this dataset because of a problem with NASA's servers.** If that's the case, note that there is a single URL for this dataset (included in the output above), which you can use to download the data directly. It should be:
+
+- [https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/TELLUS_GRAC-GRFO_MASCON_CRI_GRID_RL06.1_V3/GRCTellus.JPL.200204_202311.GLO.RL06.1M.MSCNv03CRI.nc](https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/TELLUS_GRAC-GRFO_MASCON_CRI_GRID_RL06.1_V3/GRCTellus.JPL.200204_202311.GLO.RL06.1M.MSCNv03CRI.nc) (Click to download)
+-->
+**በNASA ሰርቨሮች ላይ በሚፈጠር ችግር ምክንያት ይህን የመረጃ ስብስብ ለማውረድ ሲሞክሩ የስህተት መልእክት ሊያጋጥምዎ ይችላል።** እንደዚያ ከሆነ፣ ለዚህ የመረጃ ስብስብ አንድ ነጠላ URL እንዳለ ልብ ይበሉ (ከላይ ባለው ውጤት ውስጥ ተካትቷል)፤ መረጃውን በቀጥታ ለማውረድ ይህን URL መጠቀም ይችላሉ። URL-ው የሚከተለው መሆን አለበት፦
+
+- [https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/TELLUS_GRAC-GRFO_MASCON_CRI_GRID_RL06.1_V3/GRCTellus.JPL.200204_202311.GLO.RL06.1M.MSCNv03CRI.nc](https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/TELLUS_GRAC-GRFO_MASCON_CRI_GRID_RL06.1_V3/GRCTellus.JPL.200204_202311.GLO.RL06.1M.MSCNv03CRI.nc) (ለማውረድ ጠቅ ያድርጉ)
+
+<<<SEG c11 markdown>>>
+<!-- EN
+The GRACE/GRACE-FO data already represent *anomalies,* i.e., a change in total water storage relative to some time period (or "epoch"). What time period is that? We can find that out from the **file-level attributes** of this netCDF file.
+-->
+የGRACE/GRACE-FO መረጃ ቀድሞውኑ *መዛባቶችን* ይወክላል፤ ማለትም ከአንድ የተወሰነ የጊዜ ወቅት (ወይም «epoch») አንጻር በጠቅላላ የውሃ ክምችት ላይ የታየውን ለውጥ ያሳያል። ያ የጊዜ ወቅት የትኛው ነው? ይህን ከዚህ የnetCDF ፋይል **የፋይል ደረጃ አትሪቢዩቶች (file-level attributes)** ማወቅ እንችላለን።
+
+<<<SEG c13 markdown>>>
+<!-- EN
+We can also verify this by looking at a time series of the global average in monthly TWS anomalies. For the period 2004-2009, those anomalies appear to be centered on zero, which is what we would expect since the mean of that period was subtracted from the data.
+
+We also see a long-term downward trend. What might explain this? The global loss of land ice is probably the chief factor driving this loss. The most Assessment Report (AR6) from the Intergovernmental Panel on Climate Change (IPCC) estimates that glacial and ice-sheet melt since between 2006 and 2018 accounts for almost 2 centimeters of sea level rise (IPCC 2021, Chapter 9), which is consistent with what we see here (the vertical axis of our plot is also in centimeters). The warming of Earth's atmosphere also plays a role, as warmer air can hold more water vapor.
+-->
+ይህንንም የወርሃዊ የTWS መዛባቶችን ዓለም አቀፍ አማካይ የጊዜ ተከታታይ መረጃ በመመልከት ማረጋገጥ እንችላለን። ለ2004-2009 ጊዜ እነዚህ መዛባቶች በዜሮ ዙሪያ ያተኮሩ ይመስላሉ፤ የዚያ ጊዜ አማካይ ከመረጃው ላይ ስለተቀነሰ ይህ የሚጠበቅ ነው።
+
+በተጨማሪም የረዥም ጊዜ የመቀነስ አዝማሚያ እናያለን። ይህን ምን ሊያብራራው ይችላል? ለዚህ ቅናሽ ዋነኛው ምክንያት በዓለም ዙሪያ እየደረሰ ያለው የየብስ በረዶ መቅለጥ ሊሆን ይችላል። የመንግሥታት የአየር ንብረት ለውጥ ፓነል (Intergovernmental Panel on Climate Change, IPCC) የቅርብ ጊዜው የግምገማ ሪፖርት (AR6) እንደሚገምተው፣ ከ2006 እስከ 2018 ባለው ጊዜ የበረዶ ግግሮችና የበረዶ ንጣፎች መቅለጥ ለባሕር ጠለል ወደ 2 ሴንቲ ሜትር ለሚጠጋ ከፍታ ምክንያት ሆኗል (IPCC 2021, Chapter 9)፤ ይህም እዚህ ከምናየው ጋር ይስማማል (የግራፋችን ቋሚ ዘንግም በሴንቲ ሜትር ነው)። የምድር ከባቢ አየር መሞቅም የራሱ ድርሻ አለው፤ ምክንያቱም ሞቃት አየር ብዙ የውሃ እንፋሎት መያዝ ይችላል።
+
+<<<SEG c15 markdown>>>
+<!-- EN
+The anomaly in the time series around 2017-2018 is due to the fact that GRACE's mission ended in October 2017 and GRACE-FO was not launched until May 2018; hence, there are no data values for those months.
+
+We can look at more than a time series: this is a spatial dataset, as well. Let's take a look at the global TWS anomalies for first date.
+-->
+በ2017-2018 አካባቢ በጊዜ ተከታታይ መረጃው ላይ የሚታየው ያልተለመደ ሁኔታ የተፈጠረው የGRACE ተልዕኮ በኦክቶበር 2017 ስላበቃና GRACE-FO እስከ ሜይ 2018 ድረስ ስላልመጠቀ ነው፤ ስለዚህ ለእነዚያ ወራት ምንም የመረጃ እሴት የለም።
+
+ከጊዜ ተከታታይ መረጃ ባሻገርም መመልከት እንችላለን፤ ይህ የመረጃ ስብስብ የቦታ (spatial) መረጃም ነው። እስኪ ለመጀመሪያው ቀን ዓለም አቀፍ የTWS መዛባቶችን እንመልከት።
+
+<<<SEG c17 markdown>>>
+<!-- EN
+In the above plot, which depicts the monthly TWS anomaly for April 2002, cool colors show a positive TWS anomaly (i.e., more water than usual for April) and warmer colors show a negative TWS anomaly (i.e., less water than usual for April).
+-->
+ከላይ ያለው ግራፍ የኤፕሪል 2002ን ወርሃዊ የTWS መዛባት ያሳያል። በግራፉ ላይ ቀዝቃዛ ቀለሞች አዎንታዊ የTWS መዛባትን (ማለትም ለኤፕሪል ከተለመደው የበለጠ ውሃ) ሲያሳዩ፣ ሞቃት ቀለሞች ደግሞ አሉታዊ የTWS መዛባትን (ማለትም ለኤፕሪል ከተለመደው ያነሰ ውሃ) ያሳያሉ።
+
+<<<SEG c18 markdown>>>
+<!-- EN
+### Accessing `xarray` variables
+
+Note that both coordinates and data variables in `xarray` Datasets can be accessed in two different ways.
+
+- The name of the coordinate or variable used as a dictionary key: `ds['lwe_thickness']` or `ds['time']`
+- The name of the coordinate or variable used as an attribute: `ds.lwe_thickness` or `ds.time`
+
+Regardless of the syntax you use, the result is the same.
+-->
+<a id="Accessing-xarray-variables"></a>
+
+### የ`xarray` ተለዋዋጮችን ማግኘት
+
+በ`xarray` Dataset ውስጥ ያሉትን መጋጠሚያዎችም (coordinates) ሆነ የመረጃ ተለዋዋጮችን (data variables) በሁለት የተለያዩ መንገዶች ማግኘት እንደሚቻል ልብ ይበሉ።
+
+- የመጋጠሚያውን ወይም የተለዋዋጩን ስም እንደ ዲክሽነሪ ቁልፍ (dictionary key) በመጠቀም፦ `ds['lwe_thickness']` ወይም `ds['time']`
+- የመጋጠሚያውን ወይም የተለዋዋጩን ስም እንደ አትሪቢዩት በመጠቀም፦ `ds.lwe_thickness` ወይም `ds.time`
+
+የትኛውንም አጻጻፍ (syntax) ቢጠቀሙ ውጤቱ አንድ ነው።
+
+<<<SEG c19 markdown>>>
+<!-- EN
+---
+
+## Thinking about multi-dimensional arrays
+
+**Let's re-open our dataset using `open_mfdataset()`.** Recall that we use the `open_mfdataset()` from `xarray` whenever we want to open multiple files as if they were a single dataset. Here, we have only one file, but we'll pretend it is multiple files because it contains a global TWS anomaly image for multiple dates.
+-->
+---
+
+## ስለ ባለብዙ ልኬት አሬዮች ማሰብ
+
+**የመረጃ ስብስባችንን `open_mfdataset()`ን ተጠቅመን እንደገና እንክፈት።** ብዙ ፋይሎችን እንደ አንድ የመረጃ ስብስብ አድርገን መክፈት በፈለግን ቁጥር ከ`xarray` የሚገኘውን `open_mfdataset()` እንደምንጠቀም ያስታውሱ። እዚህ ያለን አንድ ፋይል ብቻ ነው፤ ነገር ግን ለብዙ ቀኖች የሚሆኑ ዓለም አቀፍ የTWS መዛባት ምስሎችን ስለያዘ፣ ብዙ ፋይሎች እንደሆኑ አድርገን እንወስዳለን።
+
+<<<SEG c21 markdown>>>
+<!-- EN
+As we've seen, netCDF4 and HDF5 files can be represented as `xarray` Datasets.
+-->
+እንዳየነው፣ የnetCDF4 እና HDF5 ፋይሎች እንደ `xarray` Dataset ሊወከሉ ይችላሉ።
+
+<<<SEG c23 markdown>>>
+<!-- EN
+A Dataset can contain more than one Variable, each represented as a multi-dimensional array.
+
+There are different ways that we can represent arrays in Python. When we use `xarray`, the variables are represented as DataArrays.
+-->
+አንድ Dataset ከአንድ በላይ ተለዋዋጭ (Variable) ሊይዝ ይችላል፤ እያንዳንዱ ተለዋዋጭም እንደ ባለብዙ ልኬት አሬይ (multi-dimensional array) ይወከላል።
+
+በPython አሬዮችን የምንወክልባቸው የተለያዩ መንገዶች አሉ። `xarray`ን ስንጠቀም ተለዋዋጮቹ እንደ DataArray ይወከላሉ።
+
+<<<SEG c25 markdown>>>
+<!-- EN
+The `xarray` DataArray is usually just a special kind of NumPy array. But when we use `xarray.open_mfdataset()` we get a new type of array.
+-->
+የ`xarray` DataArray አብዛኛውን ጊዜ ልዩ ዓይነት የNumPy አሬይ ብቻ ነው። `xarray.open_mfdataset()`ን ስንጠቀም ግን አዲስ ዓይነት አሬይ እናገኛለን።
+
+<<<SEG c27 markdown>>>
+<!-- EN
+**The `dask` library is automatically used to represent our underlying multi-dimensional array.** This is because the use of `open_mfdataset()` implies we have a potentially large multi-dimensional array to work with, because we are opening multiple files.
+
+**But by using `xarray.open_mfdataset()` to stack multiple files together in a time series, we've also gained a new way of thinking about our data.** Each individual file represented essentially a 2D image: the TWS anomaly on a latitude-longitude grid. With multiple image dates stacked together, we obtain a 3D **data cube,** with X (longitude), Y (latitude), and time axes. `xarray` Datasets can show a helpful illustration when we use them inside a Jupyter Notebook.
+-->
+**ከሥር ያለውን ባለብዙ ልኬት አሬያችንን ለመወከል የ`dask` ላይብረሪ (library) በራስ-ሰር ጥቅም ላይ ይውላል።** ምክንያቱም `open_mfdataset()`ን መጠቀማችን ብዙ ፋይሎችን እየከፈትን መሆኑን፣ ስለዚህም ልንሠራበት ያለው ባለብዙ ልኬት አሬይ ትልቅ ሊሆን እንደሚችል ያመለክታል።
+
+**ነገር ግን `xarray.open_mfdataset()`ን ተጠቅመን ብዙ ፋይሎችን በጊዜ ተከታታይ መልክ በመደራረብ፣ ስለ መረጃችን የምናስብበት አዲስ መንገድም አግኝተናል።** እያንዳንዱ ፋይል በመሠረቱ ባለ 2D ምስልን ይወክል ነበር፦ በኬክሮስ-ኬንትሮስ (latitude-longitude) ፍርግርግ ላይ ያለ የTWS መዛባት። የብዙ ቀኖችን ምስሎች አንድ ላይ ስንደራርብ X (ኬንትሮስ)፣ Y (ኬክሮስ) እና የጊዜ ዘንጎች (axes) ያሉት ባለ 3D **የመረጃ ኪዩብ (data cube)** እናገኛለን። የ`xarray` Dataset-ዎችን በJupyter Notebook ውስጥ ስንጠቀም ጠቃሚ ሥዕላዊ መግለጫ ያሳዩናል።
+
+<<<SEG c29 markdown>>>
+<!-- EN
+When analyzing data cubes, we're typically trying to answer one of these questions:
+
+1. How does a climate variable in one or more locations vary over time?
+1. How does a climate variable at a certain time vary over space?
+1. How does climate variability (variation over time) compare across space?
+
+The first two questions don't require a data cube to answer, but we often have to merge different datasets together in order to answer them. We might consider ourselves lucky to start with a data cube, in that case, because we have all of the data in one place. These questions require us to subset or *index* a multi-dimensional array.
+
+The third question can only be answered if we start with a data cube; it's a question that requires us to aggregate or *collapse* an axis of our data cube.
+-->
+የመረጃ ኪዩቦችን ስንተነትን አብዛኛውን ጊዜ ከሚከተሉት ጥያቄዎች አንዱን ለመመለስ እንሞክራለን፦
+
+1. በአንድ ወይም ከዚያ በላይ ቦታዎች ያለ የአየር ንብረት ተለዋዋጭ በጊዜ ሂደት እንዴት ይለዋወጣል?
+1. በአንድ የተወሰነ ጊዜ ያለ የአየር ንብረት ተለዋዋጭ ከቦታ ቦታ እንዴት ይለያያል?
+1. የአየር ንብረት ተለዋዋጭነት (በጊዜ ሂደት ያለው ለውጥ) በተለያዩ ቦታዎች መካከል ሲነጻጸር ምን ይመስላል?
+
+የመጀመሪያዎቹን ሁለት ጥያቄዎች ለመመለስ የመረጃ ኪዩብ አያስፈልግም፤ ነገር ግን እነሱን ለመመለስ ብዙ ጊዜ የተለያዩ የመረጃ ስብስቦችን ማዋሃድ ይኖርብናል። እንደዚያ ከሆነ ሥራችንን በመረጃ ኪዩብ መጀመራችን እንደ እድል ሊቆጠር ይችላል፤ ምክንያቱም መረጃው ሁሉ በአንድ ቦታ ይገኛል። እነዚህ ጥያቄዎች ከባለብዙ ልኬት አሬይ ውስጥ የተወሰነ ክፍል ቆርጠን እንድናወጣ ወይም *ኢንዴክስ (index)* እንድናደርግ ይጠይቃሉ።
+
+ሦስተኛውን ጥያቄ መመለስ የሚቻለው በመረጃ ኪዩብ ከጀመርን ብቻ ነው፤ ይህ ጥያቄ የመረጃ ኪዩባችንን አንድ ዘንግ እንድናጠቃልል ወይም *እንድንጨምቅ (collapse)* ይጠይቃል።
+
+<<<SEG c30 markdown>>>
+<!-- EN
+### Updating coordinate systems
+
+Recall that `xarray` Datasets have coordinate systems, which encode the spatial information of the data.
+-->
+### የመጋጠሚያ ሥርዓቶችን ማስተካከል
+
+የ`xarray` Dataset-ዎች የመረጃውን የቦታ መረጃ የሚይዙ የመጋጠሚያ ሥርዓቶች (coordinate systems) እንዳሏቸው ያስታውሱ።
+
+<<<SEG c32 markdown>>>
+<!-- EN
+We can see that our data are on a half-degree latitude-longitude grid; i.e., each pixel is 0.5 degrees by 0.5 degrees.
+
+You may have noticed that while the latitudes, or `lat` values, span -90 degrees to 90 degrees, the longitude, or `lon` values, span 0 to 360 degrees. We're used to talking about longitudes that span -180 degrees (West) longitude to 180 degrees (East) longitude. How can we fix this?
+
+#### &#x1F6A9; <span style="color:red">Pay Attention</red>
+
+**Let's change our `lon` values so they are easier to work with.** We'll subtract 180 degrees from the coordinates so that the smallest longitude value is -180 and the largest value, which used to be approximately 360, is now 180.
+-->
+መረጃችን በግማሽ ዲግሪ የኬክሮስ-ኬንትሮስ ፍርግርግ ላይ እንዳለ ማየት እንችላለን፤ ማለትም እያንዳንዱ ፒክሰል 0.5 ዲግሪ በ0.5 ዲግሪ ነው።
+
+ኬክሮሶቹ ወይም የ`lat` እሴቶቹ ከ-90 ዲግሪ እስከ 90 ዲግሪ ሲዘረጉ፣ ኬንትሮሶቹ ወይም የ`lon` እሴቶቹ ግን ከ0 እስከ 360 ዲግሪ እንደሚዘረጉ አስተውለው ይሆናል። እኛ የለመድነው ከ-180 ዲግሪ (ምዕራብ) ኬንትሮስ እስከ 180 ዲግሪ (ምሥራቅ) ኬንትሮስ የሚዘረጉ ኬንትሮሶችን ነው። ይህን እንዴት ማስተካከል እንችላለን?
+
+#### &#x1F6A9; <span style="color:red">ልብ ይበሉ</red>
+
+**ለአጠቃቀም እንዲቀሉን የ`lon` እሴቶቻችንን እንቀይር።** ከመጋጠሚያዎቹ ላይ 180 ዲግሪ እንቀንሳለን፤ በዚህም ትንሹ የኬንትሮስ እሴት -180 ይሆናል፤ ቀድሞ በግምት 360 የነበረው ትልቁ እሴት ደግሞ አሁን 180 ይሆናል።
+
+<<<SEG c33.L1.C0 comment>>>
+<!-- EN
+# Run this only once!
+-->
+# ይህን አንድ ጊዜ ብቻ ያስኪዱ!
+
+<<<SEG c35 markdown>>>
+<!-- EN
+**Coordinates are like labels for the data points in our data cube, while dimensions are the axes of the data cube.** We can apply multiple labels to the same dimension. For example, we have both a dimension named `time` and a coordinate set named `time`. The `time` coordinate describes the precise moment in time down to the nanosecond (ns), but we could also label the time points of our dataset by the year, month, season, or day.
+
+**Let's add a new `year` coordinate to our dataset, so we can identify individual data points by a common year.** We first extract the numeric year from the `"time"` coordinate. Then, we use [the `assign_coords()` method](https://docs.xarray.dev/en/stable/generated/xarray.Dataset.assign_coords.html) of an `xarray.Dataset` to create new coordinate labels along an existing dimension.
+-->
+**መጋጠሚያዎች በመረጃ ኪዩባችን ውስጥ ላሉት የመረጃ ነጥቦች እንደ መለያ ስያሜ (label) ናቸው፤ ልኬቶች (dimensions) ደግሞ የመረጃ ኪዩቡ ዘንጎች ናቸው።** ለአንድ ልኬት ብዙ ዓይነት መለያዎችን መስጠት እንችላለን። ለምሳሌ፣ `time` የሚባል ልኬትም፣ `time` የሚባል የመጋጠሚያ ስብስብም አለን። የ`time` መጋጠሚያ ትክክለኛውን የጊዜ ቅጽበት እስከ ናኖሰከንድ (ns) ድረስ ይገልጻል፤ ነገር ግን የመረጃ ስብስባችንን የጊዜ ነጥቦች በዓመት፣ በወር፣ በወቅት ወይም በቀን ልንሰይማቸውም እንችላለን።
+
+**የመረጃ ነጥቦችን በጋራ ዓመታቸው ለመለየት እንድንችል በመረጃ ስብስባችን ላይ አዲስ የ`year` መጋጠሚያ እንጨምር።** በመጀመሪያ የዓመቱን ቁጥር ከ`"time"` መጋጠሚያ እናወጣለን። ከዚያም ቀድሞ በነበረ ልኬት ላይ አዲስ የመጋጠሚያ መለያዎችን ለመፍጠር የ`xarray.Dataset`ን [`assign_coords()` ሜተድ (method)](https://docs.xarray.dev/en/stable/generated/xarray.Dataset.assign_coords.html) እንጠቀማለን።
+
+<<<SEG c36.L1.C0 comment>>>
+<!-- EN
+# Get a list of all the dates from the "time" coordinate
+-->
+# ከ"time" መጋጠሚያ የሁሉንም ቀኖች ሊስት ማውጣት
+
+<<<SEG c37 markdown>>>
+<!-- EN
+Take a look at what `dates` contains.
+
+```python
+dates
+```
+-->
+`dates` ምን እንደያዘ ይመልከቱ።
+
+```python
+dates
+```
+
+<<<SEG c38.L1.C0 comment>>>
+<!-- EN
+# Convert each "datetime64[ns]" object to a 4-digit year
+-->
+# እያንዳንዱን "datetime64[ns]" ኦብጀክት ወደ ባለ 4 አሃዝ ዓመት መቀየር
+
+<<<SEG c39 markdown>>>
+<!-- EN
+Take a look at what `years_list` contains.
+
+```python
+years_list
+```
+-->
+`years_list` ምን እንደያዘ ይመልከቱ።
+
+```python
+years_list
+```
+
+<<<SEG c40.L1.C0 comment>>>
+<!-- EN
+# Create a new coordinate ("year") along an existing dimension ("time")
+-->
+# ቀድሞ በነበረ ልኬት ("time") ላይ አዲስ መጋጠሚያ ("year") መፍጠር
+
+<<<SEG c41 markdown>>>
+<!-- EN
+---
+
+## Indexing a multi-dimensional array
+
+We can slice our data cube a number of different ways to answer different questions. For example, what do the past 20 years of TWS anomalies look like in the Western U.S., given the multi-decadal drought the region has experienced?
+
+Let's start with looking at the pixel that contains Sacramento, CA. Slicing our array at this single pixel amounts to taking a thin stip along the time axis; as illustrated below, we end up with what is essentially a 1D array of 220 values (for 220 months of data).
+-->
+---
+
+## ባለብዙ ልኬት አሬይን ኢንዴክስ ማድረግ
+
+የተለያዩ ጥያቄዎችን ለመመለስ የመረጃ ኪዩባችንን በተለያዩ መንገዶች መቁረጥ (slice) እንችላለን። ለምሳሌ፣ የአሜሪካ ምዕራባዊ ክፍል ለበርካታ አሥርት ዓመታት የዘለቀ ድርቅ እንዳስተናገደ ስናስብ፣ ባለፉት 20 ዓመታት በዚያ ክልል የነበሩት የTWS መዛባቶች ምን ይመስላሉ?
+
+ሳክራሜንቶን (ካሊፎርኒያ) የያዘውን ፒክሰል በመመልከት እንጀምር። አሬያችንን በዚህ አንድ ፒክሰል ላይ መቁረጥ በጊዜ ዘንጉ ላይ አንድ ቀጭን ቁራጭ እንደ መውሰድ ነው፤ ከታች እንደሚታየው፣ በመሠረቱ 220 እሴቶች (ለ220 ወራት መረጃ) ያሉት ባለ 1D አሬይ እናገኛለን።
+
+<<<SEG c43 markdown>>>
+<!-- EN
+This is equivalent to slicing our array along the X and Y (longitude and latitude) axes, as we can see below.
+-->
+ከታች እንደምናየው፣ ይህ አሬያችንን በX እና Y (ኬንትሮስ እና ኬክሮስ) ዘንጎች ላይ ከመቁረጥ ጋር አንድ ነው።
+
+<<<SEG c44.L1.C0 comment>>>
+<!-- EN
+# Three dimensions: (time, lat, lon)
+-->
+# ሦስት ልኬቶች፦ (time, lat, lon)
+
+<<<SEG c45.L1.C0 comment>>>
+<!-- EN
+# Take the first pixel along the "lat" dimension and the first pixel along the "lon" dimension
+-->
+# በ"lat" ልኬት ላይ የመጀመሪያውን ፒክሰል፣ በ"lon" ልኬት ላይም የመጀመሪያውን ፒክሰል መውሰድ
+
+<<<SEG c46 markdown>>>
+<!-- EN
+The data could be represented as a time series, since we have one value over time.
+-->
+ለእያንዳንዱ የጊዜ ነጥብ አንድ እሴት ስላለን፣ መረጃውን እንደ የጊዜ ተከታታይ መረጃ ልንወክለው እንችላለን።
+
+<<<SEG c48 markdown>>>
+<!-- EN
+**If we wanted to look at multiple pixels representing a region of interest, we're still slicing our array along the time axis, but we end up a smaller data cube.**
+
+Recall that the built-in `slice()` function can be used in combination with the `sel()` method of `xarray` to select a region of interest. In this case, our region is 10 pixels wide by 10 pixels tall.
+-->
+**የምንፈልገውን ክልል የሚወክሉ ብዙ ፒክሰሎችን መመልከት ብንፈልግ፣ አሁንም አሬያችንን የምንቆርጠው በጊዜ ዘንጉ ላይ ነው፤ ውጤቱ ግን ትንሽ የመረጃ ኪዩብ ይሆናል።**
+
+አብሮገነቡን የ`slice()` ፋንክሽን (function) ከ`xarray` የ`sel()` ሜተድ ጋር በማጣመር የምንፈልገውን ክልል መምረጥ እንደሚቻል ያስታውሱ። በዚህ ምሳሌ ክልላችን 10 ፒክሰል ስፋትና 10 ፒክሰል ቁመት አለው።
+
+<<<SEG c50 markdown>>>
+<!-- EN
+There's no easy way to visualize the values of a 3D data cube, so when we ask `xarray` to plot the data, it just shows us a histogram, essentially pooling all the values from the data cube together.
+-->
+የባለ 3D የመረጃ ኪዩብን እሴቶች በምስል ለማሳየት ቀላል መንገድ የለም፤ ስለዚህ `xarray` መረጃውን እንዲስል ስንጠይቀው፣ የመረጃ ኪዩቡን እሴቶች በሙሉ በመሠረቱ አንድ ላይ አሰባስቦ ሂስቶግራም (histogram) ብቻ ያሳየናል።
+
+<<<SEG c52 markdown>>>
+<!-- EN
+Of course, we can always plot a single time step by subsetting the dataset.
+-->
+እርግጥ ነው፣ የመረጃ ስብስቡን በመቁረጥ ሁልጊዜ አንድ የጊዜ ደረጃ (time step) ብቻ መሳል እንችላለን።
+
+<<<SEG c54 markdown>>>
+<!-- EN
+From the way this image looks (and if we examine the underlying array values), we can infer that while this latitude-longitude dataset has a 0.5-degree spatial resolution, the values are repeated in some areas because [the actual spatial resolution of the data is closer to 300 km](https://grace.jpl.nasa.gov/about/faq/).
+-->
+ከዚህ ምስል አቀራረብ (እንዲሁም ከሥሩ ያሉትን የአሬይ እሴቶች ብንመረምር) ይህ የኬክሮስ-ኬንትሮስ የመረጃ ስብስብ 0.5 ዲግሪ የቦታ ጥራት (spatial resolution) ቢኖረውም፣ [የመረጃው ትክክለኛ የቦታ ጥራት ወደ 300 km የሚጠጋ ስለሆነ](https://grace.jpl.nasa.gov/about/faq/) በአንዳንድ አካባቢዎች እሴቶቹ እንደሚደጋገሙ መገንዘብ እንችላለን።
+
+<<<SEG c55 markdown>>>
+<!-- EN
+---
+
+## Aggregating along the axis of a multi-dimensional array
+
+As the histogram above suggests, we need a way of transforming our data cube in order to better visualize the data and answer some of our questions.
+
+**What's the average TWS anomaly in our study area in each month?** This can be answered by averaging over the spatial domain. We can visualize this as taking an average of each 10-by-10 pixel slice in our data cube, for each monthly time step.
+-->
+---
+
+## በባለብዙ ልኬት አሬይ ዘንግ ላይ ማጠቃለል
+
+ከላይ ያለው ሂስቶግራም እንደሚጠቁመው፣ መረጃውን በተሻለ ሁኔታ በምስል ለማሳየትና አንዳንድ ጥያቄዎቻችንን ለመመለስ የመረጃ ኪዩባችንን የምንለውጥበት መንገድ ያስፈልገናል።
+
+**በጥናት ክልላችን በየወሩ ያለው አማካይ የTWS መዛባት ምን ያህል ነው?** ይህን በቦታ ክልሉ ላይ አማካይ በመውሰድ መመለስ ይቻላል። ይህንንም ለእያንዳንዱ ወርሃዊ የጊዜ ደረጃ፣ በመረጃ ኪዩባችን ውስጥ ያለውን እያንዳንዱን 10 በ10 ፒክሰል ቁራጭ አማካይ እንደ መውሰድ አድርገን ልናስበው እንችላለን።
+
+<<<SEG c57 markdown>>>
+<!-- EN
+If we specify we want to average over one of our spatial axes, we go from a 3D array to a 2D array; i.e., **we collapsed one of our axes.**
+-->
+ከቦታ ዘንጎቻችን በአንዱ ላይ አማካይ መውሰድ እንደምንፈልግ ከገለጽን፣ ከባለ 3D አሬይ ወደ ባለ 2D አሬይ እንሸጋገራለን፤ ማለትም **ከዘንጎቻችን አንዱን ጨመቅነው።**
+
+<<<SEG c59 markdown>>>
+<!-- EN
+Specifically, we lost the `"lat"` dimension, as we can see below.
+-->
+በተለይም፣ ከታች እንደምናየው፣ የ`"lat"` ልኬት ጠፍቷል።
+
+<<<SEG c61 markdown>>>
+<!-- EN
+Let's average over two of our spatial axes: averaging over latitude *and* longitude. This means we go from a 3D array to a 1D array; although it is depicted, below, as a 2D array, we have a trivial axis of length one (1), so we really have just a 1D sequence of 220 values.
+-->
+በሁለት የቦታ ዘንጎቻችን ላይ፣ ማለትም በኬክሮስ *እና* በኬንትሮስ ላይ አማካይ እንውሰድ። ይህ ማለት ከባለ 3D አሬይ ወደ ባለ 1D አሬይ እንሸጋገራለን ማለት ነው። ከታች እንደ ባለ 2D አሬይ ቢታይም፣ ርዝመቱ አንድ (1) የሆነ፣ ምንም ትርጉም የማይጨምር ዘንግ ስላለን፣ በእርግጥ ያለን 220 እሴቶች ያሉት ባለ 1D ቅደም ተከተል ብቻ ነው።
+
+<<<SEG c63 markdown>>>
+<!-- EN
+And since we have a 1D time series of TWS anomalies, we can visualize them as a line plot. From this plot, we can see that the multi-decadal drought in the Western U.S. has gotten worse in recent years.
+-->
+አሁን የTWS መዛባቶች ባለ 1D የጊዜ ተከታታይ መረጃ ስላለን፣ እንደ መስመር ግራፍ (line plot) ልናሳያቸው እንችላለን። ከዚህ ግራፍ በአሜሪካ ምዕራባዊ ክፍል ለበርካታ አሥርት ዓመታት የዘለቀው ድርቅ በቅርብ ዓመታት እየከፋ እንደሄደ ማየት እንችላለን።
+
+<<<SEG c65 markdown>>>
+<!-- EN
+---
+
+## Resampling a time series
+
+Another common data analysis task we might want to perform with time-series data is to re-aggregate the data; for example, can we calculate the mean *annual* TWS anomaly, to better characterize wet and dry years?
+-->
+---
+
+## የጊዜ ተከታታይ መረጃን ዳግም ማጠቃለል
+
+ከጊዜ ተከታታይ መረጃ ጋር ልንሠራው የምንችለው ሌላው የተለመደ የመረጃ ትንተና ሥራ መረጃውን ዳግም ማጠቃለል (resampling) ነው፤ ለምሳሌ፣ እርጥብና ደረቅ ዓመታትን በተሻለ ለመለየት *ዓመታዊ* አማካይ የTWS መዛባትን ማስላት እንችላለን?
+
+<<<SEG c67 markdown>>>
+<!-- EN
+[The `resample()` method of an `xarray.DataArray`](https://docs.xarray.dev/en/stable/generated/xarray.DataArray.resample.html) is the best way to aggregate time-series data.
+-->
+[የ`xarray.DataArray` የ`resample()` ሜተድ](https://docs.xarray.dev/en/stable/generated/xarray.DataArray.resample.html) የጊዜ ተከታታይ መረጃን ለማጠቃለል ምርጡ መንገድ ነው።
+
+<<<SEG c69 markdown>>>
+<!-- EN
+The syntax `time = 'YS'`, above, indicates that the *start of the year* (abbreviated `YS`) should be used as the resampling frequency; i.e., calculate the mean for each year. This syntax comes from the `pandas` library. 
+
+&#x1F449; [**Read more about `resample()` and resampling frequencies here.**](https://pandas.pydata.org/pandas-docs/stable/user_guide/timeseries.html#dateoffset-objects)
+-->
+ከላይ ያለው `time = 'YS'` የሚለው አጻጻፍ *የዓመቱ መጀመሪያ* (በአጭሩ `YS`) እንደ ዳግም ማጠቃለያ ድግግሞሽ (resampling frequency) ጥቅም ላይ እንዲውል ያመለክታል፤ ማለትም ለእያንዳንዱ ዓመት አማካዩ ይሰላል። ይህ አጻጻፍ የመጣው ከ`pandas` ላይብረሪ ነው።
+
+&#x1F449; [**ስለ `resample()` እና ስለ ዳግም ማጠቃለያ ድግግሞሾች ተጨማሪ እዚህ ያንብቡ።**](https://pandas.pydata.org/pandas-docs/stable/user_guide/timeseries.html#dateoffset-objects)
+
+<<<SEG c70 markdown>>>
+<!-- EN
+We should also use `resample()` for certain calculations we perform, such as calculating time trends, where the units of a trend are denominated by the unit of time (e.g., "per day" or "per year"). This is because `coarsen()` doesn't change the unit of time; in this case, it doesn't change the units of time from days to years.
+
+So, in general, with time-series axes, it's better to use the `resample()` method of a DataArray.
+
+But note that when we resample along a given dimension, not all the coordinate labels are preserved. In this case, `xarray` doesn't know how to assign a `year` label to the resampled coordinates.
+-->
+እንደ የጊዜ አዝማሚያ (trend) ማስላት ያሉ፣ የአዝማሚያው አሃድ በጊዜ አሃድ የሚገለጽባቸውን (ለምሳሌ «በቀን» ወይም «በዓመት») አንዳንድ ስሌቶች ስንሠራም `resample()`ን መጠቀም አለብን። ምክንያቱም `coarsen()` የጊዜ አሃዱን አይቀይርም፤ በዚህ ምሳሌ የጊዜ አሃዱን ከቀን ወደ ዓመት አይቀይርም።
+
+ስለዚህ በአጠቃላይ፣ ከጊዜ ተከታታይ ዘንጎች ጋር ስንሠራ የDataArray-ን `resample()` ሜተድ መጠቀም ይሻላል።
+
+ነገር ግን በአንድ ልኬት ላይ ዳግም ስናጠቃልል ሁሉም የመጋጠሚያ መለያዎች እንደማይጠበቁ ልብ ይበሉ። በዚህ ምሳሌ `xarray` ዳግም ለተጠቃለሉት መጋጠሚያዎች የ`year` መለያ እንዴት እንደሚሰጥ አያውቅም።
+
+<<<SEG c71.L1.C0 comment>>>
+<!-- EN
+# We lost the "year" coordinate
+-->
+# የ"year" መጋጠሚያ ጠፍቷል
+
+<<<SEG c72 markdown>>>
+<!-- EN
+#### &#x1F6A9; <span style="color:red">Pay Attention</red>
+
+But in this particular case, since we are interested in aggregating by year, anyway, we don't have to use `resample()`; we can use `groupby()` to indicate we want to take the mean within each `"year"` coordinate label.
+-->
+#### &#x1F6A9; <span style="color:red">ልብ ይበሉ</red>
+
+ነገር ግን በዚህ ልዩ ሁኔታ፣ የምንፈልገው ለማንኛውም በዓመት ማጠቃለል ስለሆነ፣ `resample()`ን መጠቀም አያስፈልገንም፤ በእያንዳንዱ የ`"year"` መጋጠሚያ መለያ ውስጥ አማካዩን መውሰድ እንደምንፈልግ ለማመልከት `groupby()`ን መጠቀም እንችላለን።
+
+<<<SEG c74 markdown>>>
+<!-- EN
+### Handling missing data
+
+With satellite-based datsets like this TWS dataset, there is always a possibility of missing data. For example, there is a gap in 2017 and 2018 when the GRACE mission ended, before the GRACE-FO satellite was launched. There are also missing months in 2002, before the launch of GRACE in March, and the 2023 GRACE-FO data do not include December 2023, because it is still being processed.
+
+&#x1F449; **Note that, because you're accessing these data from NASA's cloud, you may find that more recent data (with fewer missing months) are available!**
+
+Below, we count how many months are available in each year.
+-->
+### የጎደለ መረጃን ማስተናገድ
+
+እንደዚህ የTWS የመረጃ ስብስብ ባሉ በሳተላይት ላይ የተመሠረቱ የመረጃ ስብስቦች ውስጥ ሁልጊዜም መረጃ የመጎደል ዕድል አለ። ለምሳሌ፣ በ2017 እና 2018 የGRACE ተልዕኮ ካበቃ በኋላ የGRACE-FO ሳተላይት እስኪመጥቅ ድረስ ክፍተት አለ። በተጨማሪም GRACE በማርች ከመምጠቁ በፊት በ2002 የጎደሉ ወራት አሉ፤ የ2023 የGRACE-FO መረጃም ገና በሂደት ላይ ስለሆነ ዲሴምበር 2023ን አያካትትም።
+
+&#x1F449; **ይህን መረጃ ከNASA ክላውድ (cloud) እያገኙት ስለሆነ፣ ይበልጥ የቅርብ ጊዜ መረጃ (የጎደሉ ወራት ያነሱበት) ተዘጋጅቶ ሊያገኙ እንደሚችሉ ልብ ይበሉ!**
+
+ከታች በእያንዳንዱ ዓመት ስንት ወራት እንዳሉ እንቆጥራለን።
+
+<<<SEG c75.L3.C0 comment>>>
+<!-- EN
+# Get a value (the count) in each year for an arbitrary pixel, skipping the first year (2002)
+-->
+# የመጀመሪያውን ዓመት (2002) በመዝለል፣ በዘፈቀደ ለተመረጠ አንድ ፒክሰል በየዓመቱ አንድ እሴት (ቆጠራውን) ማግኘት
+
+<<<SEG c76 markdown>>>
+<!-- EN
+**However, we're getting a count of the months in each pixel!** We just want the count for one (arbitrary) pixel because, with this modeled TWS product, the data availability is the same for every pixel.
+-->
+**ነገር ግን እያገኘን ያለነው በእያንዳንዱ ፒክሰል ውስጥ ያሉትን ወራት ቆጠራ ነው!** የምንፈልገው ለአንድ (በዘፈቀደ የተመረጠ) ፒክሰል ቆጠራውን ብቻ ነው፤ ምክንያቱም በዚህ በሞዴል የተዘጋጀ የTWS ምርት ውስጥ የመረጃ መገኘት ለሁሉም ፒክሰሎች ተመሳሳይ ነው።
+
+<<<SEG c77.L1.C0 comment>>>
+<!-- EN
+# Get the count at an arbitrary pixel: the top-left (0,0) corner
+-->
+# በዘፈቀደ በተመረጠ አንድ ፒክሰል ላይ ቆጠራውን ማግኘት፦ የላይኛው ግራ (0,0) ጥግ
+
+<<<SEG c78 markdown>>>
+<!-- EN
+It's apparent we're missing several months of data, particularly in 2017 and 2018 (only 5 months available each year) between the GRACE and GRACE-FO missions.
+
+We should first make sure we have at least some data in every year. Below, we can see our time axis has 21 elements (21 years). This lines up with our monthly counts when we skip the first year (2002).
+-->
+በተለይ በGRACE እና በGRACE-FO ተልዕኮዎች መካከል ባሉት በ2017 እና 2018 (በእያንዳንዱ ዓመት 5 ወራት ብቻ ይገኛሉ) የበርካታ ወራት መረጃ እንደጎደለን ግልጽ ነው።
+
+በመጀመሪያ በእያንዳንዱ ዓመት ቢያንስ የተወሰነ መረጃ እንዳለን ማረጋገጥ አለብን። ከታች እንደምናየው፣ የጊዜ ዘንጋችን 21 አባላት (21 ዓመታት) አሉት። ይህም የመጀመሪያውን ዓመት (2002) ስንዘልል ከወርሃዊ ቆጠራዎቻችን ጋር ይገጥማል።
+
+<<<SEG c81 markdown>>>
+<!-- EN
+**Let's impose a rule: We need at least 9 months of data in each year for a reliable annual average.**
+-->
+**አንድ ደንብ እናውጣ፦ አስተማማኝ ዓመታዊ አማካይ ለማግኘት በእያንዳንዱ ዓመት ቢያንስ የ9 ወራት መረጃ ያስፈልገናል።**
+
+<<<SEG c84 markdown>>>
+<!-- EN
+It's worth remembering that a related fix for this problem, if all the valid data points were consecutive, would be to take a slice:
+-->
+ሁሉም ትክክለኛ የመረጃ ነጥቦች ተከታታይ ቢሆኑ ኖሮ፣ ለዚህ ችግር ተዛማጅ የሆነ መፍትሔ ቁራጭ (slice) መውሰድ እንደሆነ ማስታወስ ጠቃሚ ነው፦
+
+<<<SEG c85.L1.C0 comment>>>
+<!-- EN
+# A related fix, if the valid data points were all consecutive
+-->
+# ትክክለኛዎቹ የመረጃ ነጥቦች በሙሉ ተከታታይ ቢሆኑ ኖሮ የሚሠራ ተዛማጅ መፍትሔ
+
+<<<SEG c86 markdown>>>
+<!-- EN
+---
+-->
+---
+
+<<<SEG c87 markdown>>>
+<!-- EN
+Aggregating time intervals is just one of the many neat things an `xarray.DataArray` can do! [Check out the `xarray` documentation to learn more.](https://docs.xarray.dev/en/stable/generated/xarray.DataArray.html)
+-->
+የጊዜ ክፍተቶችን ማጠቃለል `xarray.DataArray` ከሚሠራቸው በርካታ ጠቃሚ ነገሮች አንዱ ብቻ ነው! [የበለጠ ለማወቅ የ`xarray` ሰነድን (documentation) ይመልከቱ።](https://docs.xarray.dev/en/stable/generated/xarray.DataArray.html)
+
+<<<SEG c89 markdown>>>
+<!-- EN
+We can observe a general downward trend in the data, which is consistent with the decades-long drought the region has experienced (Liu et al. 2022).
+-->
+በመረጃው ውስጥ አጠቃላይ የመቀነስ አዝማሚያ ማየት እንችላለን፤ ይህም ክልሉ ለአሥርት ዓመታት ካስተናገደው ድርቅ ጋር ይስማማል (Liu et al. 2022)።
+
+<<<SEG c90 markdown>>>
+<!-- EN
+---
+
+## Visualizing variation over space
+
+In the previous example, we resampled our data over the temporal axis (over time). But our dataset has spatial coordinates, too! We often want to visualize how temporal variation compares between different locations. This is simply a matter of resampling our data cube a different way.
+-->
+---
+
+## በቦታ ላይ ያለውን ልዩነት በምስል ማሳየት
+
+በቀደመው ምሳሌ መረጃችንን በጊዜ ዘንግ ላይ (በጊዜ ሂደት) ዳግም አጠቃለልን። ነገር ግን የመረጃ ስብስባችን የቦታ መጋጠሚያዎችም አሉት! ብዙ ጊዜ በጊዜ ሂደት ያለው ለውጥ በተለያዩ ቦታዎች መካከል እንዴት እንደሚነጻጸር በምስል ማየት እንፈልጋለን። ይህ በቀላሉ የመረጃ ኪዩባችንን በሌላ መንገድ ዳግም የማጠቃለል ጉዳይ ነው።
+
+<<<SEG c92 markdown>>>
+<!-- EN
+We could calculate a simple inter-annual mean. This collapses our data cube to two spatial dimensions, latitude and longitude.
+-->
+ቀላል የዓመታት አማካይ (inter-annual mean) ማስላት እንችላለን። ይህ የመረጃ ኪዩባችንን ወደ ሁለት የቦታ ልኬቶች፣ ማለትም ወደ ኬክሮስ እና ኬንትሮስ ይጨምቀዋል።
+
+<<<SEG c94 markdown>>>
+<!-- EN
+**However, it'd be much more interesting if we could calculate pixel-level trends in the annual TWS anomalies.**
+
+Because we're working with `xarray`, a highly efficient and mature Python library for working with multi-dimensional arrays, it's a good idea to check to see if the functionality we want is already built into the `xarray.DataArray` class. Indeed, there are two functions that might help here:
+
+- `DataArray.curvefit()` [(Documentation)](https://docs.xarray.dev/en/stable/generated/xarray.DataArray.curvefit.html#xarray.DataArray.curvefit)
+- `DataArray.polyfit()` [(Documentation)](https://docs.xarray.dev/en/stable/generated/xarray.DataArray.polyfit.html#xarray.DataArray.polyfit)
+
+Either one can be used to fit a function to a set of data points. However, we want to use `polyfit()` today because we are fitting a simple function (a linear trend) that should have [a closed-form solution](https://en.wikipedia.org/wiki/Closed-form_expression). A "degree 1" polynomial is a straight line because, in the function involved, $y(x) = mx + b$, $x$ is raised to the power of 1: $x^1$.
+-->
+**ሆኖም በዓመታዊ የTWS መዛባቶች ላይ በፒክሰል ደረጃ ያለውን አዝማሚያ ማስላት ብንችል ይበልጥ አስደሳች ይሆን ነበር።**
+
+ከባለብዙ ልኬት አሬዮች ጋር ለመሥራት የሚያገለግለውን በጣም ቀልጣፋና የበሰለውን የPython ላይብረሪ `xarray`ን እየተጠቀምን ስለሆነ፣ የምንፈልገው ተግባር በ`xarray.DataArray` ክላስ ውስጥ አስቀድሞ መኖሩን ማረጋገጥ ጥሩ ሐሳብ ነው። በእርግጥም እዚህ ሊረዱን የሚችሉ ሁለት ፋንክሽኖች አሉ፦
+
+- `DataArray.curvefit()` [(ሰነድ)](https://docs.xarray.dev/en/stable/generated/xarray.DataArray.curvefit.html#xarray.DataArray.curvefit)
+- `DataArray.polyfit()` [(ሰነድ)](https://docs.xarray.dev/en/stable/generated/xarray.DataArray.polyfit.html#xarray.DataArray.polyfit)
+
+ሁለቱም አንድን ፋንክሽን ከመረጃ ነጥቦች ስብስብ ጋር ለማስማማት (fit) ሊያገለግሉ ይችላሉ። ሆኖም ዛሬ `polyfit()`ን መጠቀም የምንፈልገው [በዝግ ቅርጽ የሚገለጽ መፍትሔ (closed-form solution)](https://en.wikipedia.org/wiki/Closed-form_expression) ሊኖረው የሚገባ ቀላል ፋንክሽን (ቀጥተኛ አዝማሚያ) እያስማማን ስለሆነ ነው። «ዲግሪ 1» ፖሊኖሚያል ቀጥተኛ መስመር ነው፤ ምክንያቱም በሚመለከተው ፋንክሽን $y(x) = mx + b$ ውስጥ $x$ ወደ 1 ኃይል ከፍ ብሏል፦ $x^1$።
+
+<<<SEG c97 markdown>>>
+<!-- EN
+**We obtained another data cube!** This data cube has an axis called **degree** with two (2) elements. While we asked for a 1-degree polynomial fit, recall that we need two numbers to describe a line: the y-intercept and the slope.
+-->
+**ሌላ የመረጃ ኪዩብ አገኘን!** ይህ የመረጃ ኪዩብ ሁለት (2) አባላት ያሉት **degree** የሚባል ዘንግ አለው። የጠየቅነው ዲግሪ-1 ፖሊኖሚያል ማስማማት ቢሆንም፣ አንድን መስመር ለመግለጽ ሁለት ቁጥሮች እንደሚያስፈልጉን ያስታውሱ፦ የy መቋረጫ (y-intercept) እና ተዳፋት (slope)።
+
+<<<SEG c98 markdown>>>
+<!-- EN
+#### &#x1F6A9; <span style="color:red">Pay Attention</red>
+
+Another thing to note about our data cube is that we have a trend line (y-intercept and slope) for each of 400 pixels. Those 400 linear regressions seemed really fast! 
+
+**Actually, we haven't computed the linear regressions yet. This is because we loaded the TWS data into the computer's memory using `xr.open_mfdataset()`.** This function automatically signals to `xarray` that we may be working with a very large dataset! Consequently, `xarray` doesn't actually do any computation until we explicitly ask it to.
+
+So, what happened when we typed the following?
+
+```python
+fit = west_us_annual.polyfit('year', deg = 1)
+```
+
+What happened is that we obtained a **representation** of the computation we wanted `xarray` to perform. We called this representation `fit` and it looks like a data cube because that is what the result of the computation will look like when it is performed.
+
+**When we are ready to actually load data or compute results, [we need to call the `compute()` method.](https://docs.xarray.dev/en/stable/generated/xarray.DataArray.compute.html)**
+-->
+#### &#x1F6A9; <span style="color:red">ልብ ይበሉ</red>
+
+ስለ መረጃ ኪዩባችን ልብ ልንለው የሚገባ ሌላው ነገር ለ400ዎቹ ፒክሰሎች ለእያንዳንዳቸው የአዝማሚያ መስመር (የy መቋረጫና ተዳፋት) ያለን መሆኑ ነው። እነዚያ 400 ቀጥተኛ ሪግሬሽኖች (linear regressions) በጣም ፈጣን መሰሉ!
+
+**በእርግጥ ቀጥተኛ ሪግሬሽኖቹን ገና አላሰላናቸውም። ምክንያቱም የTWS መረጃውን ወደ ኮምፒውተሩ ሜሞሪ የጫንነው `xr.open_mfdataset()`ን ተጠቅመን ነው።** ይህ ፋንክሽን በጣም ትልቅ ከሆነ የመረጃ ስብስብ ጋር እየሠራን ሊሆን እንደሚችል ለ`xarray` በራስ-ሰር ይጠቁማል! በዚህም ምክንያት `xarray` በግልጽ እስክንጠይቀው ድረስ ምንም ስሌት አይሠራም።
+
+ታዲያ የሚከተለውን ስንጽፍ ምን ተፈጠረ?
+
+```python
+fit = west_us_annual.polyfit('year', deg = 1)
+```
+
+የሆነው ነገር `xarray` እንዲሠራልን የፈለግነውን ስሌት የሚገልጽ **ውክልና (representation)** ማግኘታችን ነው። ይህን ውክልና `fit` ብለን ሰየምነው፤ የመረጃ ኪዩብ የሚመስለውም ስሌቱ ሲከናወን ውጤቱ የሚኖረው ቅርጽ ያ ስለሆነ ነው።
+
+**መረጃውን በትክክል ለመጫን ወይም ውጤቶችን ለማስላት ዝግጁ ስንሆን [የ`compute()` ሜተድን መጥራት አለብን።](https://docs.xarray.dev/en/stable/generated/xarray.DataArray.compute.html)**
+
+<<<SEG c99.L1.C0 comment>>>
+<!-- EN
+# Get a representation of the computation we want to do
+-->
+# ልንሠራው የምንፈልገውን ስሌት ውክልና ማግኘት
+
+<<<SEG c99.L4.C0 comment>>>
+<!-- EN
+# Actually run the computation
+-->
+# ስሌቱን በትክክል ማስኬድ
+
+<<<SEG c99.L7.C0 comment>>>
+<!-- EN
+# Look at the coefficients
+-->
+# ኮፊሸንቶቹን (coefficients) መመልከት
+
+<<<SEG c100 markdown>>>
+<!-- EN
+This is because `xarray` uses **lazy evaluation;** data are only loaded into memory and processed when it is necessary to do so. This helps to avoid unecessary, and often slow, read and write operations.
+
+**There are two ways to ensure that computations on `xarray` Datasets and DataArrays actually run when you want them to:**
+
+- Call the `compute()` method, as in the example above.
+- Or, try to access the `values` property, as in the example below.
+
+```python
+fit['polyfit_coefficients'].values
+```
+-->
+ይህ የሆነው `xarray` **የዘገየ ስሌት (lazy evaluation)** ስለሚጠቀም ነው፤ መረጃ ወደ ሜሞሪ የሚጫነውና የሚቀናበረው አስፈላጊ ሲሆን ብቻ ነው። ይህም አላስፈላጊ የሆኑና ብዙ ጊዜ ቀርፋፋ የሆኑ የንባብና የጽሑፍ (read/write) ሥራዎችን ለማስወገድ ይረዳል።
+
+**በ`xarray` Dataset-ዎችና DataArray-ዎች ላይ የሚሠሩ ስሌቶች በሚፈልጉት ጊዜ በትክክል እንዲከናወኑ ለማድረግ ሁለት መንገዶች አሉ፦**
+
+- ከላይ ባለው ምሳሌ እንደተደረገው የ`compute()` ሜተድን መጥራት።
+- ወይም ከታች ባለው ምሳሌ እንደሚታየው የ`values` ንብረትን (property) ለማግኘት መሞከር።
+
+```python
+fit['polyfit_coefficients'].values
+```
+
+<<<SEG c101 markdown>>>
+<!-- EN
+---
+
+## Summary
+
+Here are the key Python tools and techniques to remember from this lesson:
+
+- You can use `xarray.open_mfdataset()` to open multiple files as a single `xarray` Dataset. For example, you might write
+  `data = xarray.open_mfdataset("precip_in_year_Y*.nc")` to open a series of annual precipitation data files.
+  
+- The attributes (or metadata) of any file opened in `xarray` can be accessed through: `data.attrs`
+  
+- `xarray` Datasets are also sometimes called **data cubes.** You can aggregate over one or more **axes** (or "dimensions") of the data cube using methods like `mean()`; for example, to average over the two spatial dimensions of longitude and latitude: `data['variable'].mean(['lon','lat'])`.
+  
+- To slice a data cube along one or more axes, use the `sel()` method, for example: `data['variable'].sel(lon = -121.75, lat = 38.25)`.
+
+- The `resample()` method of an `xarray.DataArray` or `xarray.Dataset` should be used for aggregating time-series data. For example, to aggregate hourly data into daily time steps or monthly data into annual time steps. [Read more about resampling frequencies here.](https://pandas.pydata.org/pandas-docs/stable/user_guide/timeseries.html#dateoffset-objects)
+
+- `xarray` uses **lazy evaluation** to avoid reading, writing, or computing of data until the last minute; to force `xarray` to load or evaluate data, you can call [the `compute()` method](https://docs.xarray.dev/en/stable/generated/xarray.DataArray.compute.html) or access the `values` attribute of an `xarray.DataArray`.
+-->
+---
+
+## ማጠቃለያ
+
+ከዚህ ትምህርት ማስታወስ ያለብዎት ቁልፍ የPython መሣሪያዎችና ዘዴዎች እነሆ፦
+
+- ብዙ ፋይሎችን እንደ አንድ የ`xarray` Dataset ለመክፈት `xarray.open_mfdataset()`ን መጠቀም ይችላሉ። ለምሳሌ፣ ተከታታይ ዓመታዊ የዝናብ መረጃ ፋይሎችን ለመክፈት
+  `data = xarray.open_mfdataset("precip_in_year_Y*.nc")` ብለው ሊጽፉ ይችላሉ።
+
+- በ`xarray` የተከፈተ የማንኛውም ፋይል አትሪቢዩቶች (ወይም ሜታዳታ) በዚህ መንገድ ሊገኙ ይችላሉ፦ `data.attrs`
+
+- የ`xarray` Dataset-ዎች አንዳንድ ጊዜ **የመረጃ ኪዩቦች** ተብለውም ይጠራሉ። እንደ `mean()` ያሉ ሜተዶችን በመጠቀም በመረጃ ኪዩቡ አንድ ወይም ከዚያ በላይ **ዘንጎች** (ወይም «ልኬቶች») ላይ ማጠቃለል ይችላሉ፤ ለምሳሌ፣ በኬንትሮስና በኬክሮስ ሁለት የቦታ ልኬቶች ላይ አማካይ ለመውሰድ፦ `data['variable'].mean(['lon','lat'])`።
+
+- የመረጃ ኪዩብን በአንድ ወይም ከዚያ በላይ ዘንጎች ላይ ለመቁረጥ የ`sel()` ሜተድን ይጠቀሙ፤ ለምሳሌ፦ `data['variable'].sel(lon = -121.75, lat = 38.25)`።
+
+- የጊዜ ተከታታይ መረጃን ለማጠቃለል የ`xarray.DataArray` ወይም የ`xarray.Dataset` `resample()` ሜተድን መጠቀም ይገባል። ለምሳሌ፣ የሰዓት መረጃን ወደ ዕለታዊ የጊዜ ደረጃዎች፣ ወይም ወርሃዊ መረጃን ወደ ዓመታዊ የጊዜ ደረጃዎች ለማጠቃለል። [ስለ ዳግም ማጠቃለያ ድግግሞሾች ተጨማሪ እዚህ ያንብቡ።](https://pandas.pydata.org/pandas-docs/stable/user_guide/timeseries.html#dateoffset-objects)
+
+- `xarray` መረጃን የማንበብ፣ የመጻፍ ወይም የማስላት ሥራን እስከ መጨረሻው ደቂቃ ለማዘግየት **የዘገየ ስሌትን** ይጠቀማል፤ `xarray` መረጃውን እንዲጭን ወይም እንዲያሰላ ለማስገደድ [የ`compute()` ሜተድን](https://docs.xarray.dev/en/stable/generated/xarray.DataArray.compute.html) መጥራት ወይም የ`xarray.DataArray`ን `values` አትሪቢዩት ማግኘት ይችላሉ።
+
+<<<SEG c102 markdown>>>
+<!-- EN
+---
+
+### More resources
+
+- [Computation on `xarray` Datasets and DataArrays](https://docs.xarray.dev/en/stable/user-guide/computation.html)
+
+### References
+
+IPCC. *Climate Change 2021: The Physical Science Basis. Contribution of Working Group I to the Sixth Assessment Report of the Intergovernmental Panel on Climate Change.* 2021. Cambridge University Press, Cambridge, United Kingdom and New York, NY, USA, 2391 pp. doi:10.1017/9781009157896
+
+Jain S, Mindlin J, Koren G, Gulizia C, Steadman C, Langendijk GS, Osman M, Abid MA, Rao Y, Rabanal V. 2022. [Are we at risk of losing the current generation of climate researchers to data science?](https://doi.org/10.1029/2022AV000676) *AGU Advances.*
+
+Liu, P.-W., J. S. Famiglietti, A. J. Purdy, K. H. Adams, A. L. McEvoy, J. T. Reager, R. Bindlish, D. N. Wiese, C. H. David, and M. Rodell. 2022. [Groundwater depletion in California’s Central Valley accelerates during megadrought.](https://www.nature.com/articles/s41467-022-35582-x) Nature Communications 13 (1):7825.
+
+`xarray.DataArray` (xarray Documentation). [https://docs.xarray.dev/en/stable/generated/xarray.DataArray.html](https://docs.xarray.dev/en/stable/generated/xarray.DataArray.html) Accessed: February 5, 2024.
+-->
+---
+
+### ተጨማሪ ምንጮች
+
+- [በ`xarray` Dataset-ዎችና DataArray-ዎች ላይ ስሌት መሥራት](https://docs.xarray.dev/en/stable/user-guide/computation.html)
+
+### ዋቢዎች
+
+IPCC. *Climate Change 2021: The Physical Science Basis. Contribution of Working Group I to the Sixth Assessment Report of the Intergovernmental Panel on Climate Change.* 2021. Cambridge University Press, Cambridge, United Kingdom and New York, NY, USA, 2391 pp. doi:10.1017/9781009157896
+
+Jain S, Mindlin J, Koren G, Gulizia C, Steadman C, Langendijk GS, Osman M, Abid MA, Rao Y, Rabanal V. 2022. [Are we at risk of losing the current generation of climate researchers to data science?](https://doi.org/10.1029/2022AV000676) *AGU Advances.*
+
+Liu, P.-W., J. S. Famiglietti, A. J. Purdy, K. H. Adams, A. L. McEvoy, J. T. Reager, R. Bindlish, D. N. Wiese, C. H. David, and M. Rodell. 2022. [Groundwater depletion in California’s Central Valley accelerates during megadrought.](https://www.nature.com/articles/s41467-022-35582-x) Nature Communications 13 (1):7825.
+
+`xarray.DataArray` (xarray Documentation). [https://docs.xarray.dev/en/stable/generated/xarray.DataArray.html](https://docs.xarray.dev/en/stable/generated/xarray.DataArray.html) Accessed: February 5, 2024.

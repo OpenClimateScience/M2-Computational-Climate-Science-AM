@@ -1,0 +1,629 @@
+<<<SEG c0 markdown>>>
+<!-- EN
+## M2.5 - Creating a Reproducible Climate Data Analysis
+
+*Part of:* [**Computational Climate Science**](https://github.com/OpenClimateScience/M2-Computational-Climate-Science) | **Previous Lesson** | **Next Lesson**
+
+**Contents:**
+
+- [Creating a reproducible workflow](#Creating-a-reproducible-workflow)
+  - [Our workflow: Downloading the data (Step 1)](#Our-workflow:-Downloading-the-data-(Step-1))
+  - [Our workflow: Data processing (Step 2)](#Our-workflow:-Data-processing-(Step-2))
+- [A reproducible project's files](#A-reproducible-project's-files)
+- [Comparing multiple years of climate data](#Comparing-multiple-years-of-climate-data)
+  - [Computing TOA radiation](#Computing-TOA-radiation)
+  - [Computing PET](#Computing-PET)
+  - [Resampling the CHIRPS data](#Resampling-the-CHIRPS-data)
+  - [Selecting part of an xarray time series](#Selecting-part-of-an-xarray-time-series)
+-->
+## M2.5 - ሊደገም የሚችል የአየር ንብረት መረጃ ትንተና መሥራት
+
+*የሞጁሉ አካል፦* [**የኮምፒውተር የአየር ንብረት ሳይንስ**](https://github.com/OpenClimateScience/M2-Computational-Climate-Science) | **ያለፈው ትምህርት** | **ቀጣዩ ትምህርት**
+
+**ማውጫ፦**
+
+- [ሊደገም የሚችል የሥራ ሂደት መፍጠር](#Creating-a-reproducible-workflow)
+  - [የሥራ ሂደታችን፦ መረጃውን ማውረድ (1ኛ እርምጃ)](#Our-workflow:-Downloading-the-data-(Step-1))
+  - [የሥራ ሂደታችን፦ መረጃን ማቀናበር (2ኛ እርምጃ)](#Our-workflow:-Data-processing-(Step-2))
+- [የአንድ ሊደገም የሚችል ፕሮጀክት ፋይሎች](#A-reproducible-project's-files)
+- [የበርካታ ዓመታት የአየር ንብረት መረጃን ማወዳደር](#Comparing-multiple-years-of-climate-data)
+  - [የTOA ጨረርን ማስላት](#Computing-TOA-radiation)
+  - [PETን ማስላት](#Computing-PET)
+  - [የCHIRPS መረጃን ዳግም ናሙና መውሰድ (resampling)](#Resampling-the-CHIRPS-data)
+  - [የxarray የጊዜ ተከታታይ መረጃን በከፊል መምረጥ](#Selecting-part-of-an-xarray-time-series)
+
+<<<SEG c1 markdown>>>
+<!-- EN
+---
+
+## Creating a reproducible workflow
+
+In the previous lesson, we used `dask` and `xarray` to read a collection of netCDF files, then **mapped** a **vectorized function** over each array in a time series. We produced a graph that showed the Precipitation-to-PET ratio for Tiaret, Algeria, in the early months of 2024, during a severe drought.
+
+On its own, the graph doesn't tell us how severe the drought in Tiaret is. Although precipitation in the region has replenished less than 5% of its lost water over the past few months, this could just be part of the normal seasonal cycle. Actually, we know that January through April is a relatively wet period for Tiaret, but the question remains: **Can we compare this year to past years?**
+
+Whenever we want to apply a completed analysis to a new dataset, either over time or space, that's an opportunity for us to improve how our workflow is represented. Consider the two scripts below, which represent the first two steps in our workflow.
+-->
+---
+
+## ሊደገም የሚችል የሥራ ሂደት መፍጠር
+
+ባለፈው ትምህርት የnetCDF ፋይሎችን ስብስብ ለማንበብ `dask`ን እና `xarray`ን ተጠቅመናል፤ ከዚያም አንድን **ቬክተራይዝድ ፋንክሽን (vectorized function)** በጊዜ ተከታታይ መረጃ (time series) ውስጥ ባለው እያንዳንዱ አሬይ (array) ላይ **ማፕ አድርገናል (mapped)**። በ2024 የመጀመሪያዎቹ ወራት፣ ከባድ ድርቅ በነበረበት ወቅት፣ በቲያሬት (Tiaret)፣ አልጄሪያ የነበረውን የዝናብ-ለ-PET ጥምርታ የሚያሳይ ግራፍ አዘጋጅተናል።
+
+ይህ ግራፍ ብቻውን በቲያሬት ያለው ድርቅ ምን ያህል የከፋ እንደሆነ አይነግረንም። ባለፉት ጥቂት ወራት በአካባቢው የዘነበው ዝናብ (precipitation) ከጠፋው ውሃ ውስጥ የተካው ከ5% ያነሰውን ብቻ ቢሆንም፣ ይህ የተለመደው ወቅታዊ ዑደት አካል ብቻ ሊሆን ይችላል። በእርግጥ ከጃንዋሪ እስከ ኤፕሪል ለቲያሬት በአንጻራዊነት እርጥብ ወቅት መሆኑን እናውቃለን፤ ሆኖም ጥያቄው አሁንም ይቀራል፦ **ይህን ዓመት ካለፉት ዓመታት ጋር ማወዳደር እንችላለን?**
+
+የተጠናቀቀን ትንተና በጊዜም ሆነ በቦታ ረገድ በአዲስ የመረጃ ስብስብ ላይ መተግበር በፈለግን ቁጥር፣ የሥራ ሂደታችን (workflow) የተደራጀበትን መንገድ ለማሻሻል ዕድል እናገኛለን። በሥራ ሂደታችን ውስጥ ያሉትን የመጀመሪያዎቹን ሁለት እርምጃዎች የሚወክሉትን ከታች ያሉትን ሁለት ስክሪፕቶች (scripts) ይመልከቱ።
+
+<<<SEG c2 markdown>>>
+<!-- EN
+### Our workflow: Downloading the data (Step 1)
+
+The first file might be named something like **`YYYYMMDD_step1_download_MERRA2_data.py`**. Remember that `YYYYMMDD` is today's date, and it will help us to **link our output files with the code that created them.**
+
+Note that Python files, with the `*.py` file extension, can have a **file-level docstring,** which in the example below is the Python multi-line string beginning with `'''`. File-level docstrings must begin on the first line of a file. They are extremely important for reproducible workflows; the first line of a file is the first place you'll look to understand what the purpose of the file is!
+
+```python
+'''
+Downloads MERRA-2 M2SDNXSLV data, for the first 5 months of a year.
+Read more about MERRA-2 here:
+
+    https://gmao.gsfc.nasa.gov/reanalysis/MERRA-2/
+
+Data are downloaded to this folder:
+
+    data_raw/MERRA2
+'''
+
+import earthaccess
+
+DATA_YEAR = 2023
+
+auth = earthaccess.login()
+
+results = earthaccess.search_data(
+    short_name = 'M2SDNXSLV',
+    temporal = (f"{DATA_YEAR}-01-01", f"{DATA_YEAR}-05-31"))
+
+# Could take about 1 minute on a broadband connection
+earthaccess.download(results, 'data_raw/MERRA2')
+```
+-->
+<a id="Our-workflow:-Downloading-the-data-(Step-1)"></a>
+
+### የሥራ ሂደታችን፦ መረጃውን ማውረድ (1ኛ እርምጃ)
+
+የመጀመሪያው ፋይል **`YYYYMMDD_step1_download_MERRA2_data.py`** የመሰለ ስም ሊኖረው ይችላል። `YYYYMMDD` የዛሬው ቀን መሆኑን ያስታውሱ፤ ይህም **የውጤት ፋይሎቻችንን ከፈጠራቸው ኮድ ጋር ለማያያዝ** ይረዳናል።
+
+`*.py` የፋይል ቅጥያ (file extension) ያላቸው የPython ፋይሎች **የፋይል ደረጃ ዶክስትሪንግ (file-level docstring)** ሊኖራቸው እንደሚችል ልብ ይበሉ፤ ከታች ባለው ምሳሌ ይህ በ`'''` የሚጀምረው ባለ ብዙ መስመር የPython ሕብረቁምፊ (string) ነው። የፋይል ደረጃ ዶክስትሪንጎች በፋይሉ የመጀመሪያ መስመር ላይ መጀመር አለባቸው። ሊደገሙ ለሚችሉ (reproducible) የሥራ ሂደቶች እጅግ አስፈላጊ ናቸው፤ የአንድን ፋይል ዓላማ ለመረዳት መጀመሪያ የሚመለከቱት የፋይሉን የመጀመሪያ መስመር ነው!
+
+```python
+'''
+Downloads MERRA-2 M2SDNXSLV data, for the first 5 months of a year.
+Read more about MERRA-2 here:
+
+    https://gmao.gsfc.nasa.gov/reanalysis/MERRA-2/
+
+Data are downloaded to this folder:
+
+    data_raw/MERRA2
+'''
+
+import earthaccess
+
+DATA_YEAR = 2023
+
+auth = earthaccess.login()
+
+results = earthaccess.search_data(
+    short_name = 'M2SDNXSLV',
+    temporal = (f"{DATA_YEAR}-01-01", f"{DATA_YEAR}-05-31"))
+
+# Could take about 1 minute on a broadband connection
+earthaccess.download(results, 'data_raw/MERRA2')
+```
+
+<<<SEG c3 markdown>>>
+<!-- EN
+&#x1F449; **From top to bottom, note that:**
+
+- We have a **file-level docstring** at the top of script with important information about the purpose of the script, where to get more information, and how the script changes our file system.
+- All of our `import` statements are near the top of the script. This signals to someone reading our script what Python modules are required to run the script. We don't want to put any `import` statements farther down in the script because it would be harder to find them. This could lead to a surprise `ImportError` when running the script.
+- Parameters that might be changed when running the script are clearly identified, using all capital letters to define the variable, near the top of the script. For example, `DATA_YEAR` is a variable we might want to change when running the script multiple times. Putting it at the top of our script, using all capital letters, helps avoid the difficulty of reading through every line of the script to find the part that needs to change.
+-->
+&#x1F449; **ከላይ ወደ ታች፣ የሚከተሉትን ልብ ይበሉ፦**
+
+- በስክሪፕቱ አናት ላይ ስለ ስክሪፕቱ ዓላማ፣ ተጨማሪ መረጃ ከየት እንደሚገኝ እና ስክሪፕቱ የፋይል ሥርዓታችንን (file system) እንዴት እንደሚቀይር የሚገልጽ ጠቃሚ መረጃ የያዘ **የፋይል ደረጃ ዶክስትሪንግ** አለ።
+- ሁሉም የ`import` መግለጫዎቻችን (statements) በስክሪፕቱ አናት አካባቢ ይገኛሉ። ይህ ስክሪፕታችንን ለሚያነብ ሰው ስክሪፕቱን ለማስኬድ የትኞቹ የPython ሞጁሎች እንደሚያስፈልጉ ያመለክታል። ማንኛውንም የ`import` መግለጫ ወደ ስክሪፕቱ ታችኛው ክፍል ማስቀመጥ አንፈልግም፤ ምክንያቱም እንዲህ ከሆነ መግለጫዎቹን ማግኘት ያስቸግራል። ይህም ስክሪፕቱን ስናስኬድ ያልተጠበቀ `ImportError` ሊያስከትል ይችላል።
+- ስክሪፕቱን ስናስኬድ ሊቀየሩ የሚችሉ ፓራሜትሮች በስክሪፕቱ አናት አካባቢ በግልጽ ተለይተው ተቀምጠዋል፤ እነዚህን ተለዋዋጮች ስንገልጽ ሙሉ በሙሉ በትልልቅ (capital) ፊደላት እንጽፋቸዋለን። ለምሳሌ፣ `DATA_YEAR` ስክሪፕቱን ብዙ ጊዜ ስናስኬድ ልንቀይረው የምንችለው ተለዋዋጭ ነው። ይህንን ተለዋዋጭ በትልልቅ ፊደላት ጽፎ በስክሪፕታችን አናት ላይ ማስቀመጥ፣ መቀየር ያለበትን ክፍል ለማግኘት እያንዳንዱን የስክሪፕቱን መስመር የማንበብን ድካም ያስቀርልናል።
+
+<<<SEG c4 markdown>>>
+<!-- EN
+### Our workflow: Data processing (Step 2)
+
+The next step is to read-in the data files and calculate top-of-atmosphere (TOA) radiation. The second file might be named **`YYYYMMDD_step2_compute_TOA_radiation.py`**.
+
+```python
+'''
+Computes top-of-atmosphere (TOA) radiation from a series of MERRA-2 
+M2SDNXSLV files, then writes an output netCDF file. TOA radiation is
+calculated according to the FAO formula for extraterrestrial radiation:
+
+    https://www.fao.org/4/X0490E/x0490e07.htm#radiation
+'''
+
+import numpy as np
+import xarray as xr
+
+# NOTE: This will be different on your computer system and you should
+#   use an absolute path, not a relative path
+MERRA2_DATA_DIR = './data_raw/MERRA2'
+DATA_YEAR = 2023
+OUTPUT_FILE = f'./outputs/YYYYMMDD_MERRA2_{DATA_YEAR}_with_TOA-radiation.nc'
+
+def main():
+    ds = xr.open_mfdataset(f'{MERRA2_DATA_DIR}/*{DATA_YEAR}*.nc4', chunks = 'auto')
+    lats = ds['lat'].values.reshape((361, 1, 1))\
+        .repeat(ds.lon.size, axis = 1)\
+        .repeat(ds.time.size, axis = 2)
+    ds['lat_grid'] = (('lat', 'lon', 'time'), lats)
+
+    # Compute TOA radiation
+    template = ds['T2MMEAN']
+    template.name = 'toa_radiation'
+    result = xr.map_blocks(toa_radiation_wrapper, ds, template = template)
+    toa_result = result.compute()
+    # Converting TOA Radiation from [MJ m-2 day-1] to [mm H2O day-1]
+    ds['toa_radiation'] = toa_result * 0.408
+    
+    # Write the file to disk, just the important variables
+    ds = ds[['T2MMAX', 'T2MMEAN', 'T2MMIN', 'toa_radiation']]
+    comp = dict(zlib = True, complevel = 5)
+    encoding = {var: comp for var in ds.data_vars}
+    ds.to_netcdf(OUTPUT_FILE, format = 'NETCDF4', encoding = encoding)
+
+    
+def toa_radiation(latitude, doy):
+    '''
+    Top-of-atmosphere (TOA) radiation for a given latitude (L) and day of year
+    (DOY) can be calculated as:
+
+    R = ((24 * 60) / pi) * G * d * (w * sin(L) * sin(D) + cos(L) * cos(D) * sin(w))
+
+    Where G is the solar constant, 0.0820 [MJ m-2 day-1]; d is the earth-sun
+    distance; w is the sunset hour angle; and D is the solar declination angle.
+    
+    For more information, consult the FAO documentation:
+
+        https://www.fao.org/4/X0490E/x0490e07.htm#radiation
+    
+    Parameters
+    ----------
+    latitude : float
+        The latitude on earth, in degrees
+    doy : int
+        The day of the year (DOY), an integer on [1,366]
+    
+    Returns
+    -------
+    Number
+        Top-of-atmosphere (TOA) radiation, in [MJ m-2 day-1]
+    '''
+    solar_constant = 0.0820 # [MJ m-2 day-1]
+    pi = 3.14159
+    
+    # Convert latitude from degrees to radians
+    lat_radians = np.deg2rad(latitude)
+    # Earth-Sun distance, as a function of day-of-year (DOY)
+    earth_sun_dist = 1 + 0.0033 * np.cos(doy * ((2 * pi) / 365))
+    # Solar declination, as a function of DOY
+    declination = 0.409 * np.sin(doy * ((2 * pi) / 365) - 1.39)
+    
+    # Sunset hour angle; we use np.where() below to guard against
+    #   warnings where arccos() would return invalid values, which
+    #   happens when the argument is outside [-1, 1]
+    _hour_angle = -np.tan(lat_radians) * np.tan(declination)
+    _hour_angle = np.where(np.abs(_hour_angle) > 1, np.nan, _hour_angle)
+    sunset_hour_angle = np.arccos(_hour_angle)
+    
+    return ((24 * 60) / pi) * solar_constant * earth_sun_dist *\
+        (sunset_hour_angle * np.sin(lat_radians) * np.sin(declination) +
+            np.cos(lat_radians) * np.cos(declination) * np.sin(sunset_hour_angle))
+
+
+def toa_radiation_wrapper(dataset):
+    '''
+    Wraps toa_radiation to work with an xarray.Dataset
+
+    Parameters
+    ----------
+    dataset : xarray.Dataset
+        Input dataset with "lat_grid" and "time" variables
+
+    Returns
+    -------
+    xarray.DataArray
+    '''
+    return toa_radiation(dataset['lat_grid'], dataset['time.dayofyear'])
+
+
+# If the file is run as a script, run the main() function
+if __name__ == '__main__':
+    main()
+```
+-->
+<a id="Our-workflow:-Data-processing-(Step-2)"></a>
+
+### የሥራ ሂደታችን፦ መረጃን ማቀናበር (2ኛ እርምጃ)
+
+ቀጣዩ እርምጃ የመረጃ ፋይሎቹን አንብቦ ከከባቢ አየር አናት (top-of-atmosphere፣ TOA) ላይ ያለውን ጨረር ማስላት ነው። ሁለተኛው ፋይል **`YYYYMMDD_step2_compute_TOA_radiation.py`** ተብሎ ሊሰየም ይችላል።
+
+```python
+'''
+Computes top-of-atmosphere (TOA) radiation from a series of MERRA-2 
+M2SDNXSLV files, then writes an output netCDF file. TOA radiation is
+calculated according to the FAO formula for extraterrestrial radiation:
+
+    https://www.fao.org/4/X0490E/x0490e07.htm#radiation
+'''
+
+import numpy as np
+import xarray as xr
+
+# NOTE: This will be different on your computer system and you should
+#   use an absolute path, not a relative path
+MERRA2_DATA_DIR = './data_raw/MERRA2'
+DATA_YEAR = 2023
+OUTPUT_FILE = f'./outputs/YYYYMMDD_MERRA2_{DATA_YEAR}_with_TOA-radiation.nc'
+
+def main():
+    ds = xr.open_mfdataset(f'{MERRA2_DATA_DIR}/*{DATA_YEAR}*.nc4', chunks = 'auto')
+    lats = ds['lat'].values.reshape((361, 1, 1))\
+        .repeat(ds.lon.size, axis = 1)\
+        .repeat(ds.time.size, axis = 2)
+    ds['lat_grid'] = (('lat', 'lon', 'time'), lats)
+
+    # Compute TOA radiation
+    template = ds['T2MMEAN']
+    template.name = 'toa_radiation'
+    result = xr.map_blocks(toa_radiation_wrapper, ds, template = template)
+    toa_result = result.compute()
+    # Converting TOA Radiation from [MJ m-2 day-1] to [mm H2O day-1]
+    ds['toa_radiation'] = toa_result * 0.408
+    
+    # Write the file to disk, just the important variables
+    ds = ds[['T2MMAX', 'T2MMEAN', 'T2MMIN', 'toa_radiation']]
+    comp = dict(zlib = True, complevel = 5)
+    encoding = {var: comp for var in ds.data_vars}
+    ds.to_netcdf(OUTPUT_FILE, format = 'NETCDF4', encoding = encoding)
+
+    
+def toa_radiation(latitude, doy):
+    '''
+    Top-of-atmosphere (TOA) radiation for a given latitude (L) and day of year
+    (DOY) can be calculated as:
+
+    R = ((24 * 60) / pi) * G * d * (w * sin(L) * sin(D) + cos(L) * cos(D) * sin(w))
+
+    Where G is the solar constant, 0.0820 [MJ m-2 day-1]; d is the earth-sun
+    distance; w is the sunset hour angle; and D is the solar declination angle.
+    
+    For more information, consult the FAO documentation:
+
+        https://www.fao.org/4/X0490E/x0490e07.htm#radiation
+    
+    Parameters
+    ----------
+    latitude : float
+        The latitude on earth, in degrees
+    doy : int
+        The day of the year (DOY), an integer on [1,366]
+    
+    Returns
+    -------
+    Number
+        Top-of-atmosphere (TOA) radiation, in [MJ m-2 day-1]
+    '''
+    solar_constant = 0.0820 # [MJ m-2 day-1]
+    pi = 3.14159
+    
+    # Convert latitude from degrees to radians
+    lat_radians = np.deg2rad(latitude)
+    # Earth-Sun distance, as a function of day-of-year (DOY)
+    earth_sun_dist = 1 + 0.0033 * np.cos(doy * ((2 * pi) / 365))
+    # Solar declination, as a function of DOY
+    declination = 0.409 * np.sin(doy * ((2 * pi) / 365) - 1.39)
+    
+    # Sunset hour angle; we use np.where() below to guard against
+    #   warnings where arccos() would return invalid values, which
+    #   happens when the argument is outside [-1, 1]
+    _hour_angle = -np.tan(lat_radians) * np.tan(declination)
+    _hour_angle = np.where(np.abs(_hour_angle) > 1, np.nan, _hour_angle)
+    sunset_hour_angle = np.arccos(_hour_angle)
+    
+    return ((24 * 60) / pi) * solar_constant * earth_sun_dist *\
+        (sunset_hour_angle * np.sin(lat_radians) * np.sin(declination) +
+            np.cos(lat_radians) * np.cos(declination) * np.sin(sunset_hour_angle))
+
+
+def toa_radiation_wrapper(dataset):
+    '''
+    Wraps toa_radiation to work with an xarray.Dataset
+
+    Parameters
+    ----------
+    dataset : xarray.Dataset
+        Input dataset with "lat_grid" and "time" variables
+
+    Returns
+    -------
+    xarray.DataArray
+    '''
+    return toa_radiation(dataset['lat_grid'], dataset['time.dayofyear'])
+
+
+# If the file is run as a script, run the main() function
+if __name__ == '__main__':
+    main()
+```
+
+<<<SEG c5 markdown>>>
+<!-- EN
+&#x1F449; **Again, note that:**
+
+- A **file-level docstring** and `import` statements near the top of the script helps users identify the purpose of the script and what Python modules are required to run it.
+- Our `toa_radiation()` function also has a **function-level docstring** that describes how the function works: what **input arguments** it requires and what the **return value** is.
+
+&#x1F449; **Consider the line that contains `if __name__ == '__main__'`; what does this mean?**
+
+- Every Python file, or `*.py` file, has code that can be executed in two ways, either by running `python myscript.py` (as a script) or by *importing* the file as a module, e.g., `import myscript`.
+- Every Python file, when the code it contains is run, introduces a variable called `__name__` that indicates the name of the module. When a Python file is executed as a script, instead, then `__name__` is set equal to `'__main__'`. Therefore, `__name__` is a variable that we can use to test whether or not the Python code is currently being run as a script or if it was imported as a module.
+
+**Why do we care about whether the file is being run as a script or if it was imported as a module?** When a Python file is imported as a module, all of the code in that file is executed. This means that any Python code that is outside of a **function definition** will be executed every time we import the module, which is probably not what we want, especially if the file contains useful functions like `toa_radiation()` that we might want to **re-use** elsewhere; that is, we might want to write something like `from myscript import toa_radiation()` in another script.
+
+The code that we want to execute *only when the file is run as a script* should be placed in a function like `main()`, which can be called conditionally:
+```python
+# If the file is run as a script, run the main() function
+if __name__ == '__main__':
+    main()
+```
+
+If this is confusing then, for now, just consider the `if` statement above to be a "magic" Python technique that allows us to write Python code files that can both be executed as scripts and imported as modules.
+-->
+&#x1F449; **በድጋሚ፣ የሚከተሉትን ልብ ይበሉ፦**
+
+- በስክሪፕቱ አናት አካባቢ የሚገኙት **የፋይል ደረጃ ዶክስትሪንግ** እና የ`import` መግለጫዎች ተጠቃሚዎች የስክሪፕቱን ዓላማ እንዲሁም ስክሪፕቱን ለማስኬድ የሚያስፈልጉትን የPython ሞጁሎች እንዲለዩ ይረዷቸዋል።
+- የ`toa_radiation()` ፋንክሽናችንም ፋንክሽኑ እንዴት እንደሚሠራ የሚገልጽ **የፋንክሽን ደረጃ ዶክስትሪንግ (function-level docstring)** አለው፤ ማለትም የትኞቹን **የግብዓት አርጊዩመንቶች (input arguments)** እንደሚፈልግና **የሚመልሰው እሴት (return value)** ምን እንደሆነ ይገልጻል።
+
+&#x1F449; **`if __name__ == '__main__'` የሚለውን የያዘውን መስመር ይመልከቱ፤ ይህ ምን ማለት ነው?**
+
+- እያንዳንዱ የPython ፋይል፣ ወይም `*.py` ፋይል፣ በሁለት መንገዶች ሊፈጸም የሚችል ኮድ ይዟል፤ ወይ `python myscript.py` በማስኬድ (እንደ ስክሪፕት)፣ ወይ ፋይሉን እንደ ሞጁል *import በማድረግ*፣ ለምሳሌ `import myscript`።
+- እያንዳንዱ የPython ፋይል በውስጡ ያለው ኮድ ሲሄድ የሞጁሉን ስም የሚያመለክት `__name__` የሚባል ተለዋዋጭ ይፈጥራል። የPython ፋይል በምትኩ እንደ ስክሪፕት ሲፈጸም ግን `__name__` ከ`'__main__'` ጋር እኩል ይሆናል። ስለዚህ `__name__` የPython ኮዱ በአሁኑ ጊዜ እንደ ስክሪፕት እየሄደ መሆኑን ወይም እንደ ሞጁል import መደረጉን ለመፈተሽ ልንጠቀምበት የምንችል ተለዋዋጭ ነው።
+
+**ፋይሉ እንደ ስክሪፕት እየሄደ መሆኑ ወይም እንደ ሞጁል import መደረጉ ለምን ያሳስበናል?** አንድ የPython ፋይል እንደ ሞጁል import ሲደረግ፣ በዚያ ፋይል ውስጥ ያለው ኮድ በሙሉ ይፈጸማል። ይህ ማለት ከ**ፋንክሽን ፍቺ (function definition)** ውጪ ያለ ማንኛውም የPython ኮድ ሞጁሉን import ባደረግን ቁጥር ይፈጸማል ማለት ነው። ይህ ደግሞ ምናልባት የምንፈልገው ላይሆን ይችላል፤ በተለይ ፋይሉ በሌላ ቦታ **እንደገና ልንጠቀምባቸው (re-use)** የምንፈልጋቸውን እንደ `toa_radiation()` ያሉ ጠቃሚ ፋንክሽኖችን ከያዘ። ማለትም በሌላ ስክሪፕት ውስጥ እንደ `from myscript import toa_radiation()` ያለ ነገር ልንጽፍ እንፈልግ ይሆናል።
+
+*ፋይሉ እንደ ስክሪፕት ሲሄድ ብቻ* እንዲፈጸም የምንፈልገው ኮድ እንደ `main()` ባለ ፋንክሽን ውስጥ መቀመጥ አለበት፤ ይህ ፋንክሽን ደግሞ በሁኔታ ላይ ተመሥርቶ ሊጠራ ይችላል፦
+```python
+# If the file is run as a script, run the main() function
+if __name__ == '__main__':
+    main()
+```
+
+ይህ ግራ የሚያጋባ ከሆነ፣ ለጊዜው ከላይ ያለውን የ`if` መግለጫ፣ እንደ ስክሪፕት ሊፈጸሙም ሆነ እንደ ሞጁል import ሊደረጉ የሚችሉ የPython ኮድ ፋይሎችን እንድንጽፍ የሚያስችለን «አስማታዊ» የPython ዘዴ አድርገው ይቁጠሩት።
+
+<<<SEG c6 markdown>>>
+<!-- EN
+---
+
+## A reproducible project's files
+
+There are other steps in our analysis, but we leave it up to you as an exercise to write re-useable, well-documented scripts like the one above. Your final project directory might look something like this:
+
+![](./assets/M2_file_tree_workflow.png)
+
+&#x1F449; **Note that each of the `scripts` files includes the words `step1`, `step2`, or `step3`, indicating the order in which the workflow should be exected.** This will someone figure out in what order the workflow should be executed; it might even help you if you come back to this project months later and can't remember what you've done previously!
+-->
+---
+
+## የአንድ ሊደገም የሚችል ፕሮጀክት ፋይሎች
+
+በትንተናችን ውስጥ ሌሎች እርምጃዎችም አሉ፤ ነገር ግን እንደ ከላይኛው ያሉ እንደገና ጥቅም ላይ ሊውሉ የሚችሉና በሚገባ የተሰነዱ ስክሪፕቶችን መጻፍን ለእርስዎ መልመጃ እንዲሆን ትተነዋል። የመጨረሻው የፕሮጀክት ፎልደርዎ ይህን የመሰለ ሊሆን ይችላል፦
+
+![](./assets/M2_file_tree_workflow.png)
+
+&#x1F449; **እያንዳንዱ የ`scripts` ፋይል `step1`፣ `step2` ወይም `step3` የሚሉትን ቃላት እንደሚያካትትና ይህም የሥራ ሂደቱ መፈጸም ያለበትን ቅደም ተከተል እንደሚያመለክት ልብ ይበሉ።** ይህ ሌላ ሰው የሥራ ሂደቱ በምን ቅደም ተከተል መፈጸም እንዳለበት እንዲረዳ ያግዛል፤ ከወራት በኋላ ወደዚህ ፕሮጀክት ሲመለሱና ቀደም ሲል ያደረጉትን ማስታወስ ሲያቅትዎ እርስዎንም ሊረዳዎ ይችላል!
+
+<<<SEG c7 markdown>>>
+<!-- EN
+---
+
+## Comparing multiple years of climate data
+
+Ultimately, we do want to answer our question from the last lesson: How does the precipitation-to-PET ratio for Winter 2024 compare to that of Winter 2023 in Tiaret?
+
+Our reproducible workflow, above, could be used to answer this question. Let's also see how to answer the question in an **interactive Python session,** i.e., this Jupyter Notebook. If we've already downloaded the MERRA-2 data for both 2023 and 2024, we're ready to load the data using `xarray.open_mfdataset()`.
+-->
+---
+
+## የበርካታ ዓመታት የአየር ንብረት መረጃን ማወዳደር
+
+በመጨረሻ፣ ካለፈው ትምህርት የተነሳውን ጥያቄ መመለስ እንፈልጋለን፦ በቲያሬት የ2024 የዊንተር (winter) ወቅት የዝናብ-ለ-PET ጥምርታ ከ2023 የዊንተር ወቅት ጋር ሲነጻጸር እንዴት ነው?
+
+ከላይ ያለው ሊደገም የሚችል የሥራ ሂደታችን ይህንን ጥያቄ ለመመለስ ሊያገለግል ይችላል። ጥያቄውን **በይነተገናኝ (interactive) የPython ክፍለ ጊዜ**፣ ማለትም በዚህ Jupyter Notebook ውስጥ፣ እንዴት መመለስ እንደሚቻልም እንመልከት። የ2023ቱንም የ2024ቱንም የMERRA-2 መረጃ አስቀድመን አውርደን ከሆነ፣ `xarray.open_mfdataset()`ን በመጠቀም መረጃውን ለመጫን ዝግጁ ነን።
+
+<<<SEG c9 markdown>>>
+<!-- EN
+Our Python script, `YYYYMMDD_step2_compute_TOA_radiation.py`, contains a useful, reusable function, `toa_radiation()`. **How can we make use of that function without copying and pasting the function declaration into another script, or into this Notebook?** In general, we should avoid having more than one copy of any function. One of the main reasons to write a function is so that we don't have to write the same code twice!
+
+&#x1F449; As suggested above, when we included the `if __name__ == '__main__':` statement in our script, detecting the module's name with `__name__` is a useful way to figure out whether Python code is being executed as a script or as a module. As long as we can see the script named `YYYYMMDD_step2_compute_TOA_radiation.py` somewhere in our file tree, then we should be able to import it as a module. Below, we use the `os` library to look at the current directory's files. We can see that there is a `scripts` directory below this one...
+-->
+የPython ስክሪፕታችን፣ `YYYYMMDD_step2_compute_TOA_radiation.py`፣ ጠቃሚና እንደገና ጥቅም ላይ ሊውል የሚችል `toa_radiation()` የሚባል ፋንክሽን ይዟል። **የፋንክሽኑን ፍቺ ገልብጠን ወደ ሌላ ስክሪፕት ወይም ወደዚህ ኖትቡክ ሳንለጥፍ ያንን ፋንክሽን እንዴት ልንጠቀምበት እንችላለን?** በአጠቃላይ፣ የማንኛውም ፋንክሽን ከአንድ በላይ ቅጂ እንዳይኖረን መጠንቀቅ አለብን። ፋንክሽን የምንጽፍበት ዋነኛ ምክንያቶች አንዱ ተመሳሳይ ኮድ ሁለት ጊዜ መጻፍ እንዳይኖርብን ነው!
+
+&#x1F449; የ`if __name__ == '__main__':` መግለጫን በስክሪፕታችን ውስጥ ስናካትት ከላይ እንደጠቆምነው፣ የሞጁሉን ስም በ`__name__` መለየት የPython ኮድ እንደ ስክሪፕት ወይም እንደ ሞጁል እየተፈጸመ መሆኑን ለማወቅ ጠቃሚ መንገድ ነው። `YYYYMMDD_step2_compute_TOA_radiation.py` የሚባለውን ስክሪፕት በፋይል ዛፋችን (file tree) ውስጥ የሆነ ቦታ ማየት እስከቻልን ድረስ፣ እንደ ሞጁል import ልናደርገው መቻል አለብን። ከታች፣ በአሁኑ ፎልደር (directory) ውስጥ ያሉትን ፋይሎች ለማየት የ`os` ላይብረሪን (library) እንጠቀማለን። ከዚህኛው ፎልደር ሥር `scripts` የሚባል ፎልደር እንዳለ እናያለን...
+
+<<<SEG c10.L3.C0 comment>>>
+<!-- EN
+# Display the files in the current directory
+-->
+# በአሁኑ ፎልደር ውስጥ ያሉትን ፋይሎች ማሳየት
+
+<<<SEG c10.L4.C24 comment>>>
+<!-- EN
+# The single dot "." indicates the current directory
+-->
+# ነጠላው ነጥብ "." የአሁኑን ፎልደር ያመለክታል
+
+<<<SEG c11 markdown>>>
+<!-- EN
+And inside `scripts` is the Python script we want to import as a module!
+-->
+በ`scripts` ውስጥ ደግሞ እንደ ሞጁል import ልናደርገው የምንፈልገው የPython ስክሪፕት ይገኛል!
+
+<<<SEG c13 markdown>>>
+<!-- EN
+How do we do that? Because both directories and Python `*.py` files can be treated like they are modules, all we need to do is write a module `import` statement like the one below.
+-->
+ይህንን እንዴት እናደርጋለን? ፎልደሮችም ሆኑ የPython `*.py` ፋይሎች እንደ ሞጁል ሊስተናገዱ ስለሚችሉ፣ ማድረግ ያለብን ከታች እንዳለው ያለ የሞጁል `import` መግለጫ መጻፍ ብቻ ነው።
+
+<<<SEG c15 markdown>>>
+<!-- EN
+Note that we just imported one variable name from this script, `toa_radiation_wrapper()` function, which gives us access to the `toa_radiation()` function. And because we wrote such a helpful **function-level docstring** earlier, we can see all the information on how to use this function by calling `help()` on our function.
+-->
+ከዚህ ስክሪፕት import ያደረግነው አንድ የተለዋዋጭ ስም ብቻ መሆኑን ልብ ይበሉ፤ እሱም `toa_radiation_wrapper()` ፋንክሽን ሲሆን፣ የ`toa_radiation()` ፋንክሽንን እንድንጠቀም ያስችለናል። ቀደም ሲል እንዲህ ያለ ጠቃሚ **የፋንክሽን ደረጃ ዶክስትሪንግ** ስለጻፍን፣ በፋንክሽናችን ላይ `help()`ን በመጥራት ይህን ፋንክሽን እንዴት መጠቀም እንደሚቻል የሚገልጸውን መረጃ በሙሉ ማየት እንችላለን።
+
+<<<SEG c17 markdown>>>
+<!-- EN
+### Computing TOA radiation
+-->
+### የTOA ጨረርን ማስላት
+
+<<<SEG c18 markdown>>>
+<!-- EN
+As before, in order to compute the TOA radiation, we want to create a latitude grid so that we can **vectorize** our `toa_radiation()` step.
+-->
+እንደ ቀድሞው፣ የTOA ጨረርን ለማስላት የ`toa_radiation()` እርምጃችንን **ቬክተራይዝ ማድረግ (vectorize)** እንድንችል የኬክሮስ (latitude) ፍርግርግ መፍጠር እንፈልጋለን።
+
+<<<SEG c21 markdown>>>
+<!-- EN
+And we need the day of year, but that is already available as `ds_merra2['time.dayofyear']`.
+
+Therefore, we're ready to calculate TOA radiation!
+-->
+የዓመቱ ቀንም ያስፈልገናል፤ ነገር ግን ያ ቀድሞውኑ በ`ds_merra2['time.dayofyear']` መልክ ይገኛል።
+
+ስለዚህ የTOA ጨረርን ለማስላት ዝግጁ ነን!
+
+<<<SEG c22.L1.C0 comment>>>
+<!-- EN
+# Converting TOA Radiation from [MJ m-2 day-1] to [mm H2O day-1]
+-->
+# የTOA ጨረርን ከ[MJ m-2 day-1] ወደ [mm H2O day-1] መቀየር
+
+<<<SEG c23 markdown>>>
+<!-- EN
+### Computing PET
+-->
+### PETን ማስላት
+
+<<<SEG c24 markdown>>>
+<!-- EN
+And we'll go ahead and subset the MERRA-2 data to Tiaret also.
+-->
+የMERRA-2 መረጃንም ቲያሬትን ብቻ እንዲሸፍን እንቀንሰዋለን (subset)።
+
+<<<SEG c26.L5.C0 comment>>>
+<!-- EN
+# Select just the Tiaret region
+-->
+# የቲያሬትን አካባቢ ብቻ መምረጥ
+
+<<<SEG c26.L8.C0 comment>>>
+<!-- EN
+# Compute PET using the Hargreaves equation
+-->
+# የHargreaves ቀመርን በመጠቀም PETን ማስላት
+
+<<<SEG c27 markdown>>>
+<!-- EN
+### Resampling the CHIRPS data
+-->
+### የCHIRPS መረጃን ዳግም ናሙና መውሰድ (resampling)
+
+<<<SEG c28 markdown>>>
+<!-- EN
+Finally, we need to process the CHIRPS monthly precipitation data into daily precipitation, for the Tiaret area, as we did in the last lesson.
+-->
+በመጨረሻም፣ ባለፈው ትምህርት እንዳደረግነው፣ ለቲያሬት አካባቢ የCHIRPS ወርሃዊ የዝናብ መረጃን ወደ ዕለታዊ የዝናብ መረጃ መቀየር ያስፈልገናል።
+
+<<<SEG c30 markdown>>>
+<!-- EN
+### Selecting part of an `xarray` time series
+
+Now we're ready to compare 2023 and 2024.
+
+Assuming that our `data_raw/MERRA2` directory contains the data we downloaded from both 2023 and 2024, then our `ds_merra2` dataset contains data from both 2023 and 2024. We saw how to select a specific date using the `sel(time = 'YYYY-MM-DD')` pattern, but how can we select all the data from a specific year, month, or range of dates?
+
+Every `xarray` dimension that has the `datetime64[ns]` type also a `DatetimeAccessor`, accessed through the `dt` property.
+-->
+<a id="Selecting-part-of-an-xarray-time-series"></a>
+
+### የ`xarray` የጊዜ ተከታታይ መረጃን በከፊል መምረጥ
+
+አሁን 2023ን እና 2024ን ለማወዳደር ዝግጁ ነን።
+
+የ`data_raw/MERRA2` ፎልደራችን የ2023ቱንም የ2024ቱንም ያወረድነውን መረጃ ይዟል ብለን ካሰብን፣ የ`ds_merra2` የመረጃ ስብስባችን የሁለቱንም ዓመታት መረጃ ይይዛል። የ`sel(time = 'YYYY-MM-DD')` ቅርጽን በመጠቀም አንድን የተወሰነ ቀን እንዴት መምረጥ እንደሚቻል አይተናል፤ ነገር ግን የአንድን የተወሰነ ዓመት፣ ወር ወይም የቀናት ክልል መረጃ በሙሉ እንዴት መምረጥ እንችላለን?
+
+`datetime64[ns]` ዓይነት ያለው እያንዳንዱ የ`xarray` ልኬት (dimension) በ`dt` ባሕርይ (property) በኩል የሚደረስበት `DatetimeAccessor` አለው።
+
+<<<SEG c32 markdown>>>
+<!-- EN
+[The `dt` property can be used to subset a time series.](https://docs.xarray.dev/en/stable/generated/xarray.core.accessor_dt.DatetimeAccessor.html)
+-->
+[የ`dt` ባሕርይ የጊዜ ተከታታይ መረጃን በከፊል ለመምረጥ (subset) ሊያገለግል ይችላል።](https://docs.xarray.dev/en/stable/generated/xarray.core.accessor_dt.DatetimeAccessor.html)
+
+<<<SEG c34 markdown>>>
+<!-- EN
+For example, to select only the data from 2023...
+-->
+ለምሳሌ፣ የ2023ን መረጃ ብቻ ለመምረጥ...
+
+<<<SEG c35.L1.C0 comment>>>
+<!-- EN
+# Select only those data points along the time access where time.year is in a list of years
+-->
+# time.year በዓመታት ሊስት ውስጥ የሚገኝባቸውን፣ በጊዜ ዘንግ ላይ ያሉ የመረጃ ነጥቦችን ብቻ መምረጥ
+
+<<<SEG c36.L6.C4 comment>>>
+<!-- EN
+# Select the first 122 days
+-->
+# የመጀመሪያዎቹን 122 ቀናት መምረጥ
+
+<<<SEG c36.L9.C4 comment>>>
+<!-- EN
+# NOTE: We must use the .values attribute because these are from two different datasets
+-->
+# ማሳሰቢያ፦ እነዚህ ከሁለት የተለያዩ የመረጃ ስብስቦች የመጡ ስለሆኑ የ.values ባሕርይን (attribute) መጠቀም አለብን
+
+<<<SEG c38 markdown>>>
+<!-- EN
+**The plot above suggests that the hydrologic conditions in early 2024 aren't that different from the previous year.** Why did these seasonally dry conditions produce a **socioeconomic drought** in 2024 but not in 2023? As we saw when we plotted the long-term precipitation-PET ratios, using TerraClimate data, wet-season precipitation has been lower than usual for several years. One explanation for the 2024 socioeconomic drought could be that the *cumulative* effect of several years of low precipitation have created drought conditions in 2024 that were not as apparent in 2023.
+
+We can visualize the long-term decline in winter precipitation again using the CHIRPS data. Despite a relative uptick in precipitation in 2022, it's apparent that winter precipitation has been unusually low since 2019.
+-->
+**ከላይ ያለው ግራፍ በ2024 መጀመሪያ ላይ የነበረው የሃይድሮሎጂ ሁኔታ ካለፈው ዓመት ብዙም የተለየ እንዳልሆነ ይጠቁማል።** ታዲያ እነዚህ ወቅታዊ ደረቅ ሁኔታዎች በ2024 **ማኅበራዊ-ኢኮኖሚያዊ ድርቅ (socioeconomic drought)** ያስከተሉት፣ በ2023 ግን ያላስከተሉት ለምንድን ነው? የTerraClimate መረጃን በመጠቀም የረጅም ጊዜ የዝናብ-ለ-PET ጥምርታዎችን በግራፍ ስናሳይ እንዳየነው፣ የእርጥብ ወቅት ዝናብ ለበርካታ ዓመታት ከወትሮው ያነሰ ነበር። ለ2024ቱ ማኅበራዊ-ኢኮኖሚያዊ ድርቅ አንዱ ማብራሪያ፣ ለበርካታ ዓመታት የቀጠለው ዝቅተኛ ዝናብ *ድምር* ውጤት በ2023 ያን ያህል ጎልቶ ያልታየ የድርቅ ሁኔታን በ2024 መፍጠሩ ሊሆን ይችላል።
+
+የዊንተር ወቅት ዝናብ ለረጅም ጊዜ እያሽቆለቆለ መምጣቱን የCHIRPS መረጃን በመጠቀም በድጋሚ በግራፍ ማየት እንችላለን። በ2022 የዝናብ መጠን በአንጻራዊነት ትንሽ ቢጨምርም፣ ከ2019 ወዲህ የዊንተር ወቅት ዝናብ ባልተለመደ ሁኔታ ዝቅተኛ እንደነበረ ግልጽ ነው።
+
+<<<SEG c40 markdown>>>
+<!-- EN
+---
+
+## More resources
+
+- [`xarray.core.accessor_dt.DatetimeAccessor` (Documentation)](https://docs.xarray.dev/en/stable/generated/xarray.core.accessor_dt.DatetimeAccessor.html)
+-->
+---
+
+## ተጨማሪ ምንጮች
+
+- [`xarray.core.accessor_dt.DatetimeAccessor` (ሰነድ)](https://docs.xarray.dev/en/stable/generated/xarray.core.accessor_dt.DatetimeAccessor.html)

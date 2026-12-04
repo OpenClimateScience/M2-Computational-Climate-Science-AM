@@ -1,0 +1,22 @@
+{
+  "01_Managing_Software_Dependencies": {
+    "en": "en/notebooks/01_Managing_Software_Dependencies.ipynb",
+    "am": "notebooks/01_Managing_Software_Dependencies_AM.ipynb"
+  },
+  "02_Working_with_Gridded_Climate_Data": {
+    "en": "en/notebooks/02_Working_with_Gridded_Climate_Data.ipynb",
+    "am": "notebooks/02_Working_with_Gridded_Climate_Data_AM.ipynb"
+  },
+  "03_Climate_and_Drought_Indices": {
+    "en": "en/notebooks/03_Climate_and_Drought_Indices.ipynb",
+    "am": "notebooks/03_Climate_and_Drought_Indices_AM.ipynb"
+  },
+  "04_Processing_Long_Climate_Data_Records": {
+    "en": "en/notebooks/04_Processing_Long_Climate_Data_Records.ipynb",
+    "am": "notebooks/04_Processing_Long_Climate_Data_Records_AM.ipynb"
+  },
+  "05_Creating_a_Reproducible_Climate_Data_Analysis": {
+    "en": "en/notebooks/05_Creating_a_Reproducible_Climate_Data_Analysis.ipynb",
+    "am": "notebooks/05_Creating_a_Reproducible_Climate_Data_Analysis_AM.ipynb"
+  }
+}

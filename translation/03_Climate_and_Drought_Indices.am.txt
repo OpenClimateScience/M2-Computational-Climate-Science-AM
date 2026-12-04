@@ -1,0 +1,521 @@
+<<<SEG c0 markdown>>>
+<!-- EN
+# M2.3 - Climate and Drought Indices
+
+*Part of:* [**Computational Climate Science**](https://github.com/OpenClimateScience/M2-Computational-Climate-Science) | **Previous Lesson** | **Next Lesson**
+-->
+# M2.3 - የአየር ንብረትና የድርቅ መለኪያዎች
+
+*የሞጁሉ አካል፦* [**የኮምፒውተር የአየር ንብረት ሳይንስ**](https://github.com/OpenClimateScience/M2-Computational-Climate-Science) | **ያለፈው ትምህርት** | **ቀጣዩ ትምህርት**
+
+<<<SEG c1 markdown>>>
+<!-- EN
+**Contents:**
+
+- [Studying drought with climate data](#Studying-drought-with-climate-data)
+  - [Quantifying drought](#Quantifying-drought)
+- [Organizing our project files](#Organizing-our-project-files)
+- [Reading a climate time series](#Reading-a-climate-time-series)
+- [Computing seasonal and rolling averages](#Computing-seasonal-and-rolling-averages)
+  - [The Split-Apply-Combine workflow](#The-Split-Apply-Combine-workflow)
+  - [Rolling averages](#Rolling-averages)
+- [A simple bucket model](#A-simple-bucket-model)
+- [Summary](#Summary)
+-->
+**ማውጫ፦**
+
+- [ድርቅን በአየር ንብረት መረጃ ማጥናት](#Studying-drought-with-climate-data)
+  - [ድርቅን በቁጥር መግለጽ](#Quantifying-drought)
+- [የፕሮጀክታችንን ፋይሎች ማደራጀት](#Organizing-our-project-files)
+- [የአየር ንብረት የጊዜ ተከታታይ መረጃን ማንበብ](#Reading-a-climate-time-series)
+- [ወቅታዊና ተንሸራታች አማካዮችን ማስላት](#Computing-seasonal-and-rolling-averages)
+  - [የSplit-Apply-Combine የሥራ ሂደት](#The-Split-Apply-Combine-workflow)
+  - [ተንሸራታች አማካዮች](#Rolling-averages)
+- [ቀላል የባልዲ ሞዴል](#A-simple-bucket-model)
+- [ማጠቃለያ](#Summary)
+
+<<<SEG c2 markdown>>>
+<!-- EN
+## Studying drought with climate data
+
+We may think we have an intuitive understanding of drought, but drought takes many forms (Wilhite and Glantz 1985).
+
+- **Meteorological drought** is a period in which precipitation (rainfall) is smaller than some expected amount. The amount of rainfall that was expected will vary between different places but also depends on the time of year (Palmer 1965).
+
+- **Agricultural drought** occurs when plant water demand, particularly crop water demand, exceeds water supply, whatever the source.
+
+- **Hydrologic drought** describes the effects of dry conditions on surface or sub-surface hydrology; i.e., it can be used to describe low streamflow or low reservoir conditions. Because of the potential time lag between a moisture deficit and a change in hydrology, hydrologic drought is often out of phase with other kinds of drought.
+
+- **Socio-economic drought** is defined in terms of the socio-economic effects of dry conditions: a change in crop prices or in animal feed or forage; or the loss of farm or fishery livelihoods.
+
+To this list, we might add a kind of drought that has been recognized more recently as the technology for monitoring soil moisture has improved: a **soil-moisture drought,** or deficit of soil moisture in particular. We previously introduced **flash drought,** a kind of soil-moisture drought characterized by its quick onset and rapid decrease in soil moisture.
+-->
+## ድርቅን በአየር ንብረት መረጃ ማጥናት
+
+ድርቅ ምን እንደሆነ በደመ ነፍስ የምንረዳው ሊመስለን ይችላል፤ ነገር ግን ድርቅ ብዙ መልኮች አሉት (Wilhite and Glantz 1985)።
+
+- **ሚቲዎሮሎጂያዊ ድርቅ (meteorological drought)** ዝናብ (precipitation, rainfall) ከሚጠበቀው መጠን ያነሰ የሆነበት ጊዜ ነው። የሚጠበቀው የዝናብ መጠን ከቦታ ቦታ ይለያያል፤ በዓመቱ ውስጥ ባለው ወቅትም ይወሰናል (Palmer 1965)።
+
+- **የግብርና ድርቅ (agricultural drought)** የሚከሰተው የዕፅዋት፣ በተለይም የሰብሎች የውሃ ፍላጎት፣ ምንጩ ምንም ይሁን ምን፣ ከሚገኘው የውሃ አቅርቦት ሲበልጥ ነው።
+
+- **ሃይድሮሎጂያዊ ድርቅ (hydrologic drought)** ደረቅ ሁኔታዎች በገጸ ምድርና በከርሰ ምድር ሃይድሮሎጂ ላይ የሚያስከትሉትን ተጽዕኖ ይገልጻል፤ ማለትም ዝቅተኛ የወንዝ ፍሰትን ወይም የውሃ ማጠራቀሚያዎች ውሃ መቀነስን ለመግለጽ ሊያገለግል ይችላል። በእርጥበት ጉድለትና በሃይድሮሎጂ ለውጥ መካከል የጊዜ መዘግየት ሊኖር ስለሚችል፣ ሃይድሮሎጂያዊ ድርቅ ብዙ ጊዜ ከሌሎቹ የድርቅ ዓይነቶች ጋር በአንድ ጊዜ አይከሰትም።
+
+- **ማኅበራዊ-ኢኮኖሚያዊ ድርቅ (socio-economic drought)** የሚገለጸው ደረቅ ሁኔታዎች በሚያስከትሏቸው ማኅበራዊና ኢኮኖሚያዊ ተጽዕኖዎች ነው፦ የሰብል ዋጋ ወይም የእንስሳት መኖና የግጦሽ ለውጥ፣ ወይም ከእርሻ ወይም ከዓሣ ማስገር የሚገኝ መተዳደሪያ መጥፋት።
+
+በዚህ ዝርዝር ላይ፣ የአፈር እርጥበትን (soil moisture) የመከታተያ ቴክኖሎጂ እየተሻሻለ በመምጣቱ በቅርቡ እውቅና ያገኘ አንድ የድርቅ ዓይነት ልንጨምር እንችላለን፦ **የአፈር እርጥበት ድርቅ (soil-moisture drought)**፣ ማለትም በተለይ የአፈር እርጥበት ጉድለት። ቀደም ብለን **ድንገተኛ ድርቅን (flash drought)** አስተዋውቀናል፤ ይህ በፍጥነት በመጀመሩና የአፈር እርጥበት በፍጥነት በመቀነሱ የሚታወቅ የአፈር እርጥበት ድርቅ ዓይነት ነው።
+
+<<<SEG c3 markdown>>>
+<!-- EN
+### Quantifying drought
+
+**There are several approaches to quantifying the impacts of drought from climate data.** **Drought indices,** such as the Palmer Drought Severity Index (PDSI, Palmer 1965) and the Standardized Precipitation-Evapotranspiration Index (SPEI, Vicente-Serrano et al. 2010), are commonly used, as they provide a dimensionless measure of the severity of drought that is easy to interpret. **Percentiles or ranking** of hydrological conditions can also be used; for example, it is common to describe snowpack conditions (and "snowpack drought") in terms of the percentage of the median historical snowpack depth, on a given date.
+
+A hydrological or water-balance approach can also be used, though it requires good data on the components of a **basin-scale water budget.** We'll talk more about water budgets later. For now, we can imagine a simple "bucket model:" water enters the environment as **precipitation** and leaves the environment as **evapotranspiration (ET)** (the sum of evaporation from wet surfaces and transpiration from plants). Mathematically, we might represent the bucket model as:
+$$
+\text{Available water} = \text{Precipitation} - \text{ET}
+$$
+
+We'll use **potential evapotranspiration (PET)** as our measure of ET, as it represents the amount of water that would be evaporated (and transpired) given the amount of energy (primarily heat and solar radiation) that is available to vaporize water. One way to define drought, consistent with the Meteorological, Agricultural, and Hydrologic drought definitions, is as a period of time during which precipitation is much less than the amount of water that could be lost as ET.
+-->
+### ድርቅን በቁጥር መግለጽ
+
+**የድርቅን ተጽዕኖዎች ከአየር ንብረት መረጃ በቁጥር ለመግለጽ የተለያዩ አቀራረቦች አሉ።** እንደ ፓልመር የድርቅ ክብደት መለኪያ (Palmer Drought Severity Index; PDSI, Palmer 1965) እና SPEI (Standardized Precipitation-Evapotranspiration Index; Vicente-Serrano et al. 2010) ያሉ **የድርቅ መለኪያዎች (drought indices)** በስፋት ጥቅም ላይ ይውላሉ፤ ምክንያቱም ለመተርጎም ቀላል የሆነና አሃድ የሌለው የድርቅ ክብደት መለኪያ ይሰጣሉ። የሃይድሮሎጂ ሁኔታዎችን **ፐርሰንታይሎች (percentiles) ወይም ደረጃ (ranking)** መጠቀምም ይቻላል፤ ለምሳሌ፣ የበረዶ ክምችት ሁኔታዎችን (እና «የበረዶ ክምችት ድርቅን») በአንድ በተወሰነ ቀን ከታሪካዊው መካከለኛ (median) የበረዶ ክምችት ጥልቀት አንጻር በመቶኛ መግለጽ የተለመደ ነው።
+
+የሃይድሮሎጂ ወይም የውሃ ሚዛን አቀራረብንም መጠቀም ይቻላል፤ ይህ ግን ስለ **የተፋሰስ ደረጃ የውሃ ሚዛን (water budget)** ክፍሎች ጥሩ መረጃ ይጠይቃል። ስለ ውሃ ሚዛን በኋላ በስፋት እንነጋገራለን። ለአሁኑ ቀላል «የባልዲ ሞዴል (bucket model)» እናስብ፦ ውሃ ወደ አካባቢው የሚገባው በ**ዝናብ** መልክ ሲሆን፣ ከአካባቢው የሚወጣው ደግሞ በ**ትነትና የዕፅዋት ትንፋሽ (evapotranspiration, ET)** መልክ ነው (ይህም ከእርጥብ ገጾች የሚከሰተው ትነትና ከዕፅዋት የሚወጣው የዕፅዋት ትንፋሽ ድምር ነው)። የባልዲ ሞዴሉን በሂሳብ እንደሚከተለው ልንገልጸው እንችላለን፦
+$$
+\text{Available water} = \text{Precipitation} - \text{ET}
+$$
+
+**ሊኖር የሚችል ትነትና የዕፅዋት ትንፋሽን (potential evapotranspiration, PET)** እንደ ET መለኪያችን እንጠቀማለን፤ ምክንያቱም ውሃን ለማትነን ካለው የኃይል መጠን (በዋናነት ሙቀትና የፀሐይ ጨረር) አንጻር ሊተን (እና በዕፅዋት ትንፋሽ ሊወጣ) የሚችለውን የውሃ መጠን ይወክላል። ከሚቲዎሮሎጂያዊ፣ ከግብርና እና ከሃይድሮሎጂያዊ ድርቅ ትርጓሜዎች ጋር የሚስማማ አንዱ የድርቅ ትርጓሜ፣ ዝናብ በET መልክ ሊጠፋ ከሚችለው የውሃ መጠን እጅግ ያነሰ የሆነበት ጊዜ ነው።
+
+<<<SEG c4 markdown>>>
+<!-- EN
+---
+
+## Organizing our project files
+
+Today we'll be working with a dataset called [**Climate Hazards Group InfraRed Precipitation with Station data (CHIRPS).**](https://www.chc.ucsb.edu/data/chirps) CHIRPS combines remote sensing data with global weather station datasets to produce a global gridded record of precipitation. CHIRPS is not produced by NASA, but it is one of the better global records of precipitation available.
+
+CHIRPS data can be downloaded from a variety of sources, but there isn't an interface like EarthData Search's cloud access. Instead, individual data files can be [downloaded manually from a server](https://data.chc.ucsb.edu/products/CHIRPS-2.0/) and [this README](https://data.chc.ucsb.edu/products/CHIRPS-2.0/README-CHIRPS.txt) explains how to download the files.
+
+#### &#x1F6A9; <span style="color:red">Pay Attention</red>
+
+**Because we're still learning, instead of downloading all those files manually, we'll use a prepared dataset:** 
+
+&#x1F449; **Click to download:** [`CHIRPS-v2_Africa_monthly_2014-2024.nc`](http://files.ntsg.umt.edu/data/ScienceCore/CHIRPS-v2_Africa_monthly_2014-2024.nc)
+
+This dataset was produced by merging together [the individual, monthly CHIRPS files for Africa](https://data.chc.ucsb.edu/products/CHIRPS-2.0/africa_monthly/tifs/) from 2014 through 2023. You can view [the script that was used to merge the files at this link.](https://github.com/OpenClimateScience/M2-Computational-Climate-Science/blob/main/scripts/20240611_process_CHIRPS_monthly_into_stack.py) This 10-year record is shorter than we would typically like to use to infer climate variability, but we're trying to keep the dataset small.
+
+#### &#x1F3AF; Best Practice
+
+**We're starting a new analysis. Let's take a moment to organize our project's file system.** Take a look at the example file tree, below, and use it as inspiration to organize your file system.
+
+![](assets/M2_file_tree_CHIRPS.png)
+
+**As we start to gain more sophistication with writing scientific Python code, one of our goals should be to write code that also serves as documentation of our workflow.** A key challenge for open, reproducible science is linking scientific results to the computer code they were created from. 
+
+One way to link scientific results to our Python script(s) is to use a **consistent naming scheme with a unique identifier that groups files together.** One approach to this is to use the current date, in `YYYYMMDD` (Year, Month, Day) format. This 8-digit number will always be unique, because every day is a new day. If you use today's 8-digit date in the filename of your Python script and any output file(s) it generates, you'll have a way of associating those files together.
+-->
+---
+
+## የፕሮጀክታችንን ፋይሎች ማደራጀት
+
+ዛሬ [**Climate Hazards Group InfraRed Precipitation with Station data (CHIRPS)**](https://www.chc.ucsb.edu/data/chirps) ከሚባል የመረጃ ስብስብ ጋር እንሠራለን። CHIRPS የርቀት ዳሰሳ (remote sensing) መረጃን ከዓለም አቀፍ የአየር ሁኔታ መለኪያ ጣቢያዎች (weather stations) የመረጃ ስብስቦች ጋር በማጣመር ዓለም አቀፍ ፍርግርጋዊ (gridded) የዝናብ መዝገብ ያዘጋጃል። CHIRPS በNASA የተዘጋጀ ባይሆንም፣ ካሉት ዓለም አቀፍ የዝናብ መዛግብት መካከል ከተሻሉት አንዱ ነው።
+
+የCHIRPS መረጃ ከተለያዩ ምንጮች ሊወርድ ይችላል፤ ነገር ግን እንደ EarthData Search የክላውድ (cloud) መዳረሻ ያለ በይነገጽ (interface) የለውም። ይልቁንም ነጠላ የመረጃ ፋይሎችን [ከሰርቨር በእጅ ማውረድ](https://data.chc.ucsb.edu/products/CHIRPS-2.0/) ይቻላል፤ [ይህ README](https://data.chc.ucsb.edu/products/CHIRPS-2.0/README-CHIRPS.txt) ደግሞ ፋይሎቹን እንዴት ማውረድ እንደሚቻል ያብራራል።
+
+#### &#x1F6A9; <span style="color:red">ልብ ይበሉ</red>
+
+**ገና እየተማርን ስለሆነ፣ እነዚያን ሁሉ ፋይሎች በእጅ ከማውረድ ይልቅ ቀድሞ የተዘጋጀ የመረጃ ስብስብ እንጠቀማለን፦**
+
+&#x1F449; **ለማውረድ ጠቅ ያድርጉ፦** [`CHIRPS-v2_Africa_monthly_2014-2024.nc`](http://files.ntsg.umt.edu/data/ScienceCore/CHIRPS-v2_Africa_monthly_2014-2024.nc)
+
+ይህ የመረጃ ስብስብ የተዘጋጀው ከ2014 እስከ 2023 ያሉትን [ለአፍሪካ የተዘጋጁ ነጠላ ወርሃዊ የCHIRPS ፋይሎች](https://data.chc.ucsb.edu/products/CHIRPS-2.0/africa_monthly/tifs/) በማዋሃድ ነው። [ፋይሎቹን ለማዋሃድ ጥቅም ላይ የዋለውን ስክሪፕት በዚህ ሊንክ ማየት ይችላሉ።](https://github.com/OpenClimateScience/M2-Computational-Climate-Science/blob/main/scripts/20240611_process_CHIRPS_monthly_into_stack.py) ይህ የ10 ዓመት መዝገብ የአየር ንብረት ተለዋዋጭነትን ለመገመት በተለምዶ ልንጠቀምበት ከምንፈልገው ያጠረ ነው፤ ይሁን እንጂ የመረጃ ስብስቡን ትንሽ ለማድረግ እየሞከርን ነው።
+
+#### &#x1F3AF; ምርጥ ተሞክሮ (Best Practice)
+
+**አዲስ ትንተና እየጀመርን ነው። የፕሮጀክታችንን የፋይል ሥርዓት ለማደራጀት ትንሽ ጊዜ እንውሰድ።** ከታች ያለውን የፋይል ዛፍ (file tree) ምሳሌ ይመልከቱ፤ የራስዎን የፋይል ሥርዓት ሲያደራጁም እንደ መነሻ ሐሳብ ይጠቀሙበት።
+
+![](assets/M2_file_tree_CHIRPS.png)
+
+**ሳይንሳዊ የPython ኮድ በመጻፍ ረገድ ብቃታችን እያደገ ሲሄድ፣ ከግቦቻችን አንዱ የሥራ ሂደታችንን (workflow) የሚመዘግብ ሰነድ ሆኖ የሚያገለግል ኮድ መጻፍ መሆን አለበት።** ለክፍትና ሊደገም ለሚችል (reproducible) ሳይንስ ዋነኛው ፈተና ሳይንሳዊ ውጤቶችን ከተፈጠሩበት የኮምፒውተር ኮድ ጋር ማገናኘት ነው።
+
+ሳይንሳዊ ውጤቶችን ከPython ስክሪፕቶቻችን ጋር ለማገናኘት አንዱ መንገድ **ፋይሎችን በአንድ ላይ የሚያቧድን ልዩ መለያ ያለው ወጥ የስያሜ ሥርዓት** መጠቀም ነው። ለዚህ አንዱ ዘዴ የዕለቱን ቀን በ`YYYYMMDD` (ዓመት፣ ወር፣ ቀን) ቅርጸት መጠቀም ነው። እያንዳንዱ ቀን አዲስ ቀን ስለሆነ ይህ ባለ 8 አሃዝ ቁጥር ሁልጊዜ ልዩ ይሆናል። የዛሬውን ባለ 8 አሃዝ ቀን በPython ስክሪፕትዎና ስክሪፕቱ በሚያመነጫቸው የውጤት ፋይል(ዎች) ስም ውስጥ ከተጠቀሙ፣ እነዚያን ፋይሎች እርስ በርስ የሚያዛምዱበት መንገድ ይኖርዎታል።
+
+<<<SEG c5 markdown>>>
+<!-- EN
+---
+
+## Reading a climate time series
+
+**To gain more experience using `xarray` to analyze climate datasets, we'll study a 2024 drought in Tiaret, Algeria.** [The Tiaret months-long drought led to violent riots in the region.](https://apnews.com/article/algeria-drought-rain-tebboune-tiaret-riots-09ce23f4ba235aaf1e3afecc7bfe3574) Can we determine how extensive and severe the Tiaret drought is using CHIRPS data?
+
+As before, we'll use `xr.open_mfdataset()` ("open multiple-file dataset") to open this dataset. Even though there is only one file, `xr.open_mfdataset()` allows us to access some useful features in the `dask` library.
+
+For instance, note that the output associated with the `"precip"` DataArray includes information about the total size of the array (1.12 GiB or gigabytes).
+-->
+---
+
+## የአየር ንብረት የጊዜ ተከታታይ መረጃን ማንበብ
+
+**`xarray`ን ተጠቅመን የአየር ንብረት የመረጃ ስብስቦችን በመተንተን ተጨማሪ ልምድ ለማግኘት፣ በ2024 በቲያሬት፣ አልጄሪያ የተከሰተውን ድርቅ እናጠናለን።** [ለወራት የዘለቀው የቲያሬት ድርቅ በክልሉ ኃይል የተቀላቀለበት ሁከት አስነስቷል።](https://apnews.com/article/algeria-drought-rain-tebboune-tiaret-riots-09ce23f4ba235aaf1e3afecc7bfe3574) የCHIRPS መረጃን በመጠቀም የቲያሬት ድርቅ ምን ያህል ሰፊና ከባድ እንደሆነ መለየት እንችላለን?
+
+እንደበፊቱ ሁሉ፣ ይህን የመረጃ ስብስብ ለመክፈት `xr.open_mfdataset()`ን («open multiple-file dataset»፣ ማለትም ባለብዙ ፋይል የመረጃ ስብስብ መክፈት) እንጠቀማለን። ፋይሉ አንድ ብቻ ቢሆንም፣ `xr.open_mfdataset()` በ`dask` ላይብረሪ (library) ውስጥ ያሉ አንዳንድ ጠቃሚ ባህሪያትን እንድንጠቀም ያስችለናል።
+
+ለምሳሌ፣ ከ`"precip"` DataArray ጋር የተያያዘው ውጤት ስለ አሬዩ (array) ጠቅላላ መጠን (1.12 GiB ወይም ጊጋባይት) መረጃ እንደሚያካትት ልብ ይበሉ።
+
+<<<SEG c7 markdown>>>
+<!-- EN
+Those 1.12 gigabytes haven't been allocated in memory yet; rather, the variable `ds` points to a *representation* of the dataset that is stored on the hard disk. This is another example of **lazy evaluation,** which sounds bad but is actually a good thing: `xarray` won't read the data into memory until we're actually ready to perform some kind of computation. And because we used `xr.open_mfdataset()`, `xarray` and `dask` will make sure that the loaded data size doesn't exceed our computer's available memory; if the entire dataset is larger than our computer's memory, it will load smaller pieces of it, processing one or more pieces at a time.
+
+**The next thing we should do is replace the NoData values in our dataset.** The `xr.where()` function works just like `np.where()`; we provide a conditional expression on an `xarray.DataArray` as the first argument, then the value to return if it is True, and then the value to return if it is False.
+-->
+እነዚያ 1.12 ጊጋባይቶች ገና በሜሞሪ (memory) ውስጥ ቦታ አልተያዘላቸውም፤ ይልቁንም `ds` የሚለው ተለዋዋጭ በሃርድ ዲስክ ላይ የተቀመጠውን የመረጃ ስብስብ *ውክልና* ይጠቁማል። ይህ ሌላው የ**ዘገየ ስሌት (lazy evaluation)** ምሳሌ ነው፤ የእንግሊዝኛ ስሙ («lazy»፣ ሰነፍ) መጥፎ ቢመስልም በእርግጥ ጥሩ ነገር ነው፦ `xarray` አንድ ዓይነት ስሌት ለመሥራት በትክክል ዝግጁ እስክንሆን ድረስ መረጃውን ወደ ሜሞሪ አያነብም። በተጨማሪም `xr.open_mfdataset()`ን ስለተጠቀምን፣ `xarray` እና `dask` የሚጫነው መረጃ መጠን ከኮምፒውተራችን ነፃ ሜሞሪ እንዳይበልጥ ያረጋግጣሉ፤ ሙሉው የመረጃ ስብስብ ከኮምፒውተራችን ሜሞሪ የሚበልጥ ከሆነ፣ ትንንሽ ቁርጥራጮቹን እየጫነ በአንድ ጊዜ አንድ ወይም ከዚያ በላይ ቁርጥራጮችን ያቀናብራል።
+
+**ቀጥሎ ማድረግ ያለብን በመረጃ ስብስባችን ውስጥ ያሉትን NoData እሴቶች መተካት ነው።** የ`xr.where()` ፋንክሽን (function) ልክ እንደ `np.where()` ይሠራል፦ በመጀመሪያው አርጉመንት (argument) በ`xarray.DataArray` ላይ የሁኔታ መግለጫ (conditional expression) እንሰጣለን፤ ከዚያም ሁኔታው True ከሆነ የሚመለሰውን እሴት፣ በመቀጠልም False ከሆነ የሚመለሰውን እሴት እንሰጣለን።
+
+<<<SEG c9 markdown>>>
+<!-- EN
+We're now ready to plot some data. We can select an arbitrary date using the `sel()` method, specifying we want to subset the `time` dimension. Any dimension with `datetime64[ns]` coordinates can be subset using a timestamp formatted according to [the ISO 8601 standard](https://en.wikipedia.org/wiki/ISO_8601), e.g., `"2023-07-01"`.
+-->
+አሁን የተወሰነ መረጃ ለመሳል ዝግጁ ነን። የ`time` ልኬትን ቆርጠን ንዑስ ክፍል ማውጣት እንደምንፈልግ በመግለጽ፣ የ`sel()` ሜተድን (method) ተጠቅመን የፈለግነውን ቀን መምረጥ እንችላለን። `datetime64[ns]` መጋጠሚያዎች ያሉት ማንኛውም ልኬት [በISO 8601 ስታንዳርድ](https://en.wikipedia.org/wiki/ISO_8601) መሠረት በተቀረጸ የጊዜ ማኅተም (timestamp)፣ ለምሳሌ `"2023-07-01"`፣ ተጠቅሞ ሊቆረጥ ይችላል።
+
+<<<SEG c11 markdown>>>
+<!-- EN
+#### &#x1F3C1; Challenge: Calculate mean annual precipitation
+
+Our dataset has monthly precipitation over a ten-year period. Make a plot of mean annual precipitation. **You should do this in two steps:**
+
+- Use the `resample()` method, followed by `sum()` to calculate the *total precipitation* in each year. [Remember that you can consult this table to find what resampling frequencies are available.](https://pandas.pydata.org/pandas-docs/stable/user_guide/timeseries.html#dateoffset-objects)
+- Then, calculate the mean annual precipitation.
+
+Expand the cell below to see my solution.
+-->
+#### &#x1F3C1; ተግዳሮት፦ አማካይ ዓመታዊ ዝናብን ያስሉ
+
+የመረጃ ስብስባችን ለአሥር ዓመታት የሚሆን ወርሃዊ የዝናብ መረጃ ይዟል። የአማካይ ዓመታዊ ዝናብን ግራፍ ይሥሩ። **ይህንን በሁለት ደረጃዎች ማድረግ አለብዎት፦**
+
+- በእያንዳንዱ ዓመት ያለውን *ጠቅላላ ዝናብ* ለማስላት የ`resample()` ሜተድን ተጠቅመው ቀጥሎ `sum()`ን ይተግብሩ። [ምን ዓይነት የዳግም ማጠቃለያ ድግግሞሾች (resampling frequencies) እንዳሉ ለማወቅ ይህን ሠንጠረዥ ማየት እንደሚችሉ ያስታውሱ።](https://pandas.pydata.org/pandas-docs/stable/user_guide/timeseries.html#dateoffset-objects)
+- ከዚያም አማካይ ዓመታዊ ዝናብን ያስሉ።
+
+የእኔን መፍትሔ ለማየት ከታች ያለውን ሴል ይክፈቱ።
+
+<<<SEG c12.L1.C0 comment>>>
+<!-- EN
+# First, add up monthly precipitation (over 12 months) in each year
+-->
+# በመጀመሪያ በእያንዳንዱ ዓመት የ12 ወራትን ወርሃዊ ዝናብ መደመር
+
+<<<SEG c12.L3.C0 comment>>>
+<!-- EN
+# Then, calculate the average (mean) annual precipitation
+-->
+# ከዚያም አማካይ (mean) ዓመታዊ ዝናብን ማስላት
+
+<<<SEG c13 markdown>>>
+<!-- EN
+---
+
+## Computing seasonal and rolling averages
+
+In addition to resampling our data to annual intervals, we could resample the data so that it reflects seasonal averages. To do so, we use the `"QS"` (Start of Quarter) frequency. Remember that `resample()` needs to be followed by some kind of aggregation function; we use `sum()` because we want to add up the monthly precipitation in each season.
+-->
+---
+
+## ወቅታዊና ተንሸራታች አማካዮችን ማስላት
+
+መረጃችንን በዓመታዊ ክፍተቶች ዳግም ከማጠቃለል (resampling) በተጨማሪ፣ ወቅታዊ አማካዮችን እንዲያሳይ አድርገን ዳግም ማጠቃለል እንችላለን። ለዚህም የ`"QS"` (Start of Quarter፣ የሩብ ዓመት መጀመሪያ) ድግግሞሽን እንጠቀማለን። ከ`resample()` በኋላ አንድ ዓይነት የማጠቃለያ ፋንክሽን (aggregation function) መከተል እንዳለበት ያስታውሱ፤ በእያንዳንዱ ወቅት ያለውን ወርሃዊ ዝናብ መደመር ስለምንፈልግ `sum()`ን እንጠቀማለን።
+
+<<<SEG c15 markdown>>>
+<!-- EN
+&#x1F449; **Note that quarters are represented by the starting month;** that is, Quarter 1 (Q1) begins in January, Quarter 2 (Q2) begins in April, and so on.
+-->
+&#x1F449; **ሩብ ዓመታት (quarters) በመጀመሪያ ወራቸው እንደሚወከሉ ልብ ይበሉ፤** ማለትም ሩብ ዓመት 1 (Q1) በጃንዩወሪ ይጀምራል፣ ሩብ ዓመት 2 (Q2) በኤፕሪል ይጀምራል፣ ወዘተ።
+
+<<<SEG c17 markdown>>>
+<!-- EN
+### The Split-Apply-Combine workflow
+
+We just used the `resample()` function, above, to aggregate our monthly data to seasonal (or quarterly) data. Another way of aggregating our data would be to compute the overall seasonal mean; for example, what is the mean seasonal precipitation in Q1 (January through April)?
+
+To answer this question, we can take our seasonal data and *group the data by season, then calculate the mean value in each season.* Recall that an `xarray.DataArray` has a `groupby()` method for this purpose.
+
+#### &#x1F6A9; <span style="color:red">Pay Attention</red>
+
+**Below, we group by `"time.month"` even though we don't have monthly data; we have seasonal data (see the previous step).** The `time` coordinates of our seasonal data still have a `month` component and there are only four (4) unique months in our seasonal data: January, April, July, and October, representing the start of each Quarter (or season). Therefore, when we group the data by month, we are actually grouping the data by season.
+-->
+### የSplit-Apply-Combine የሥራ ሂደት
+
+ከላይ ወርሃዊ መረጃችንን ወደ ወቅታዊ (ወይም የሩብ ዓመት) መረጃ ለማጠቃለል የ`resample()` ፋንክሽንን ተጠቀምን። መረጃችንን የምናጠቃልልበት ሌላው መንገድ አጠቃላይ ወቅታዊ አማካዩን ማስላት ነው፤ ለምሳሌ በQ1 (ከጃንዩወሪ እስከ ኤፕሪል) ያለው አማካይ ወቅታዊ ዝናብ ምን ያህል ነው?
+
+ይህን ጥያቄ ለመመለስ ወቅታዊ መረጃችንን ወስደን *መረጃውን በወቅት በቡድን ከፍለን፣ በእያንዳንዱ ወቅት ያለውን አማካይ እሴት ማስላት* እንችላለን። `xarray.DataArray` ለዚህ ዓላማ የ`groupby()` ሜተድ እንዳለው ያስታውሱ።
+
+#### &#x1F6A9; <span style="color:red">ልብ ይበሉ</red>
+
+**ከታች ወርሃዊ መረጃ ባይኖረንም በ`"time.month"` እንመድባለን፤ ያለን ወቅታዊ መረጃ ነው (ቀደም ያለውን ደረጃ ይመልከቱ)።** የወቅታዊ መረጃችን የ`time` መጋጠሚያዎች አሁንም የወር (`month`) ክፍል አላቸው፤ በወቅታዊ መረጃችን ውስጥም አራት (4) የተለያዩ ወራት ብቻ አሉ፦ ጃንዩወሪ፣ ኤፕሪል፣ ጁላይ እና ኦክቶበር፤ እነዚህም የእያንዳንዱን ሩብ ዓመት (ወይም ወቅት) መጀመሪያ ይወክላሉ። ስለዚህ መረጃውን በወር ስንመድብ፣ በእርግጥ እየመደብነው ያለው በወቅት ነው።
+
+<<<SEG c19 markdown>>>
+<!-- EN
+**When we use `groupby()` and an aggregation function like `mean()`, we are using the Split-Apply-Combine workflow:** 
+
+1. We *split the data* into different groups. In this example, the groups are the unique months (seasons).
+2. We then *apply* a function to each group. In this example, we applied the `mean()` function to each group.
+3. Finally, we *combine* the result, for each group, together. This last step is done automatically and results in a single data cube for all the groups. In this example, we end up with a data cube that has a new `month` dimension with four (4) elements, one for each (monthly or seasonal) group.
+
+**We can now plot the the mean seasonal precipitation in Q1 (January through April).**
+-->
+**`groupby()`ን ከ`mean()` ከመሰለ የማጠቃለያ ፋንክሽን ጋር ስንጠቀም፣ የSplit-Apply-Combine (መከፋፈል–መተግበር–ማዋሃድ) የሥራ ሂደትን እየተጠቀምን ነው፦**
+
+1. መረጃውን ወደ ተለያዩ ቡድኖች *እንከፍላለን (split)*። በዚህ ምሳሌ ቡድኖቹ የተለያዩት ወራት (ወቅቶች) ናቸው።
+2. ከዚያም በእያንዳንዱ ቡድን ላይ አንድ ፋንክሽን *እንተገብራለን (apply)*። በዚህ ምሳሌ በእያንዳንዱ ቡድን ላይ የ`mean()` ፋንክሽንን ተገበርን።
+3. በመጨረሻም የእያንዳንዱን ቡድን ውጤት አንድ ላይ *እናዋህዳለን (combine)*። ይህ የመጨረሻ ደረጃ በራስ-ሰር የሚከናወን ሲሆን፣ ለሁሉም ቡድኖች አንድ የመረጃ ኪዩብ (data cube) ይሰጠናል። በዚህ ምሳሌ፣ አራት (4) አባላት ያሉት አዲስ የ`month` ልኬት ያለው የመረጃ ኪዩብ እናገኛለን፤ እያንዳንዱ አባል አንድን (ወርሃዊ ወይም ወቅታዊ) ቡድን ይወክላል።
+
+**አሁን በQ1 (ከጃንዩወሪ እስከ ኤፕሪል) ያለውን አማካይ ወቅታዊ ዝናብ መሳል እንችላለን።**
+
+<<<SEG c21 markdown>>>
+<!-- EN
+### Rolling averages
+
+Now let's focus on the Tiaret region. Again, we can use the `sel()` method and the built-in `slice()` function to create a spatial subset around Tiaret, from approximately 0.8 to 1.8 degrees east longitude and from 35.1 to 36.1 degrees north latitude.
+
+#### &#x1F6A9; <span style="color:red">Pay Attention</red>
+
+**Note that, below, we give the latitude or `y` coordinates in descending order: `slice(36.1, 35.1)`.** This is because the starting and ending numbers in a `slice()` must always be in the same order as the data's coordinates, and this dataset's coordinates go from north to south latitudes, or from +90 to -90 degrees latitude.
+
+Let's also calculate the annual precipitation in the Tiaret region, in each year, using `resample()` and `sum()`, as before.
+-->
+### ተንሸራታች አማካዮች
+
+አሁን በቲያሬት ክልል ላይ እናተኩር። በድጋሚ የ`sel()` ሜተድንና አብሮገነቡን የ`slice()` ፋንክሽን በመጠቀም በቲያሬት ዙሪያ የቦታ ንዑስ ክፍል (subset) መፍጠር እንችላለን፤ ይህም በግምት ከ0.8 እስከ 1.8 ዲግሪ ምሥራቅ ኬንትሮስ እና ከ35.1 እስከ 36.1 ዲግሪ ሰሜን ኬክሮስ ያለውን አካባቢ ይሸፍናል።
+
+#### &#x1F6A9; <span style="color:red">ልብ ይበሉ</red>
+
+**ከታች ኬክሮሱን ወይም የ`y` መጋጠሚያዎችን ከትልቅ ወደ ትንሽ በሚወርድ ቅደም ተከተል እንደምንሰጥ ልብ ይበሉ፦ `slice(36.1, 35.1)`።** ይህ የሆነው በ`slice()` ውስጥ ያሉት የመነሻና የመድረሻ ቁጥሮች ሁልጊዜ ከመረጃው መጋጠሚያዎች ጋር በተመሳሳይ ቅደም ተከተል መሆን ስላለባቸው ነው፤ የዚህ የመረጃ ስብስብ መጋጠሚያዎች ደግሞ ከሰሜን ወደ ደቡብ ኬክሮስ፣ ማለትም ከ+90 ወደ -90 ዲግሪ ኬክሮስ ይሄዳሉ።
+
+እንደበፊቱ `resample()`ን እና `sum()`ን በመጠቀም በቲያሬት ክልል በየዓመቱ ያለውን ዓመታዊ ዝናብም እናስላ።
+
+<<<SEG c22.L1.C0 comment>>>
+<!-- EN
+# Note the slice() order for the y coordinate must go from +90 to -90
+-->
+# ልብ ይበሉ፦ ለy መጋጠሚያ የslice() ቅደም ተከተል ከ+90 ወደ -90 መሆን አለበት
+
+<<<SEG c23 markdown>>>
+<!-- EN
+We can then compute the **annual precipitation anomaly** by subtracting the overall mean annual precipitation. 
+
+To show a line plot of the time series, we must also average over the Tiaret region, the 20-by-20 pixel region we selected using `slice()`, above.
+-->
+ከዚያም አጠቃላይ አማካይ ዓመታዊ ዝናብን በመቀነስ **ዓመታዊ የዝናብ መዛባትን (annual precipitation anomaly)** ማስላት እንችላለን።
+
+የጊዜ ተከታታይ መረጃውን በመስመር ግራፍ ለማሳየት፣ ከላይ `slice()`ን ተጠቅመን በመረጥነው ባለ 20 በ20 ፒክሰል የቲያሬት ክልል ላይም አማካይ መውሰድ አለብን።
+
+<<<SEG c24.L3.C0 comment>>>
+<!-- EN
+# Average over the 20-by-20 pixel region around Tiaret
+-->
+# በቲያሬት ዙሪያ ባለው ባለ 20 በ20 ፒክሰል ክልል ላይ አማካይ መውሰድ
+
+<<<SEG c25 markdown>>>
+<!-- EN
+2024 looks very negative in the plot above, but let's not forget that our dataset only includes the first five months of 2024. Since we're comparing annual precipitation in each, it's not appropriate to use partial data from 2024. **Let's instead look at monthly precipitation anomalies.**
+
+Again, we use our **Split-Apply-Combine** workflow to split the data into (monthly) groups, then `apply()` a function to calculate the anomaly. Note that the function we applied is a `lambda` function; it operates on some quantity `x`, subtracting the mean value, `x.mean()` from every (monthly) time step. Because we grouped by `"time.month"`, our precipitation anomalies are relative to the corresponding calendar month. For example, the `2014-01-01` anomaly is relative to the overall January mean.
+-->
+ከላይ ባለው ግራፍ 2024 በጣም አሉታዊ ይመስላል፤ ነገር ግን የመረጃ ስብስባችን የ2024ን የመጀመሪያዎቹን አምስት ወራት ብቻ እንደሚያካትት መዘንጋት የለብንም። የየዓመቱን ዓመታዊ ዝናብ እያነጻጸርን ስለሆነ፣ የ2024ን ከፊል መረጃ መጠቀም ተገቢ አይደለም። **ይልቁንም ወርሃዊ የዝናብ መዛባቶችን እንመልከት።**
+
+በድጋሚ መረጃውን ወደ (ወርሃዊ) ቡድኖች ለመክፈል የ**Split-Apply-Combine** የሥራ ሂደታችንን እንጠቀማለን፤ ከዚያም መዛባቱን ለማስላት በ`apply()` አንድ ፋንክሽን እንተገብራለን። የተገበርነው ፋንክሽን የ`lambda` ፋንክሽን መሆኑን ልብ ይበሉ፤ ይህ ፋንክሽን በአንድ መጠን `x` ላይ ይሠራል፤ ከእያንዳንዱ (ወርሃዊ) የጊዜ ደረጃም አማካይ እሴቱን `x.mean()` ይቀንሳል። በ`"time.month"` ስለመደብን፣ የዝናብ መዛባቶቻችን የተሰሉት ከተዛማጁ የቀን መቁጠሪያ ወር አንጻር ነው። ለምሳሌ፣ የ`2014-01-01` መዛባት የተሰላው ከጃንዩወሪ አጠቃላይ አማካይ አንጻር ነው።
+
+<<<SEG c27 markdown>>>
+<!-- EN
+We can then plot the monthly precipitation anomalies.
+-->
+ከዚያም ወርሃዊ የዝናብ መዛባቶችን መሳል እንችላለን።
+
+<<<SEG c28.L1.C0 comment>>>
+<!-- EN
+# Again, we average over the spatial domain of our Tiaret subset
+-->
+# በድጋሚ፣ በቲያሬት ንዑስ ክፍላችን የቦታ ክልል ላይ አማካይ እንወስዳለን
+
+<<<SEG c29 markdown>>>
+<!-- EN
+There's a lot of variation in this plot that makes it hard to see any patterns in the data. **We can apply a rolling average to the data by using the `rolling()` method of an `xarray.DataArray`.**
+-->
+በዚህ ግራፍ ውስጥ ብዙ መዋዠቅ ስላለ በመረጃው ውስጥ ምንም ዓይነት ሥርዓተ-ጥለት (pattern) ለማየት ያስቸግራል። **የ`xarray.DataArray`ን `rolling()` ሜተድ በመጠቀም በመረጃው ላይ ተንሸራታች አማካይ (rolling average) መተግበር እንችላለን።**
+
+<<<SEG c31 markdown>>>
+<!-- EN
+**This has the effect of smoothing the data, allowing us to see that the Tiaret drought is partly caused by a multi-year drying trend.**
+-->
+**ይህም መረጃውን ያለሰልሰዋል፤ በዚህም የቲያሬት ድርቅ በከፊል ለበርካታ ዓመታት በዘለቀ የመድረቅ አዝማሚያ የተከሰተ መሆኑን ለማየት ያስችለናል።**
+
+<<<SEG c32 markdown>>>
+<!-- EN
+---
+
+## A simple bucket model
+
+While the precipitation anomalies we computed, above, give us some information about change in water supply (precipitation), they don't give us any information about change in water demand or losses, such as the result of a warmer or drier atmosphere. Recall that a better measure of hydrologic drought impacts is the *difference* between water supply and water demand, as reflected by precipitation minus potential ET (PET):
+$$
+\text{Available water} \approx \text{Precipitation} - \text{PET}
+$$
+
+Here, we'll consider a slight variation on this hydrologic drought index, **the precipitation-to-PET ratio,** which can be interpreted as the proportion (or percentage) of water demand (PET) that is replenished by precipitation:
+$$
+\text{Percentage replenished} \approx 100\times \frac{\text{Precipitation}}{\text{PET}}
+$$
+
+Although there are [many different ways to calculate PET (Pimentel et al. 2023)](https://doi.org/10.1029/2022WR033447), we'll use [the Hargreaves method](https://www.fao.org/4/X0490E/x0490e07.htm#minimum%20data%20requirements) (Allen et al. 2000), which requires only temperature data.
+
+The temperature data we'll use come from [**TerraClimate** (Abatzoglou et al. 2018)](https://climatedataguide.ucar.edu/climate-data/terraclimate-global-high-resolution-gridded-temperature-precipitation-and-other-water), a global, gridded temperature dataset. There are many ways to download TerraClimate data; because of its high-resolution, file sizes can be quite large, so we'll use a file created from [this convenient, online subsetting tool](https://climate.northwestknowledge.net/NWTOOLBOX/formattedDownloads.php).
+
+&#x1F449; **Click to download:** [`terraclimate_35.3709N_-1.3218W.csv`](http://files.ntsg.umt.edu/data/ScienceCore/terraclimate_35.3709N_-1.3218W.csv)
+
+This file contains climate time-series data for the Tiaret region, from 1958 to the present.
+-->
+---
+
+## ቀላል የባልዲ ሞዴል
+
+ከላይ ያሰላናቸው የዝናብ መዛባቶች ስለ ውሃ አቅርቦት (ዝናብ) ለውጥ የተወሰነ መረጃ ቢሰጡንም፣ ስለ ውሃ ፍላጎት ወይም ብክነት ለውጥ፣ ለምሳሌ ይበልጥ በሞቀ ወይም በደረቀ ከባቢ አየር ምክንያት ስለሚመጣው ለውጥ፣ ምንም መረጃ አይሰጡንም። የሃይድሮሎጂያዊ ድርቅ ተጽዕኖዎች የተሻለ መለኪያ በውሃ አቅርቦትና በውሃ ፍላጎት መካከል ያለው *ልዩነት* መሆኑን ያስታውሱ፤ ይህም ዝናብ ሲቀነስ ሊኖር የሚችል ET (PET) ሆኖ ይገለጻል፦
+$$
+\text{Available water} \approx \text{Precipitation} - \text{PET}
+$$
+
+እዚህ የዚህን የሃይድሮሎጂያዊ ድርቅ መለኪያ ትንሽ ለየት ያለ መልክ፣ ማለትም **የዝናብና የPET ጥምርታን (precipitation-to-PET ratio)** እንመለከታለን፤ ይህ ጥምርታ በዝናብ የሚሸፈነው የውሃ ፍላጎት (PET) ድርሻ (ወይም መቶኛ) ተብሎ ሊተረጎም ይችላል፦
+$$
+\text{Percentage replenished} \approx 100\times \frac{\text{Precipitation}}{\text{PET}}
+$$
+
+ምንም እንኳ [PETን ለማስላት ብዙ የተለያዩ መንገዶች ቢኖሩም (Pimentel et al. 2023)](https://doi.org/10.1029/2022WR033447)፣ የሙቀት መረጃ ብቻ የሚጠይቀውን [የHargreaves ዘዴ](https://www.fao.org/4/X0490E/x0490e07.htm#minimum%20data%20requirements) (Allen et al. 2000) እንጠቀማለን።
+
+የምንጠቀምበት የሙቀት መረጃ የሚገኘው ዓለም አቀፍ ፍርግርጋዊ የሙቀት የመረጃ ስብስብ ከሆነው [**TerraClimate** (Abatzoglou et al. 2018)](https://climatedataguide.ucar.edu/climate-data/terraclimate-global-high-resolution-gridded-temperature-precipitation-and-other-water) ነው። የTerraClimate መረጃን ለማውረድ ብዙ መንገዶች አሉ፤ የቦታ ጥራቱ ከፍተኛ ስለሆነ የፋይሎቹ መጠን በጣም ትልቅ ሊሆን ይችላል፤ ስለዚህ [በዚህ ምቹ የመስመር ላይ መረጃ መቁረጫ መሣሪያ](https://climate.northwestknowledge.net/NWTOOLBOX/formattedDownloads.php) የተዘጋጀ ፋይል እንጠቀማለን።
+
+&#x1F449; **ለማውረድ ጠቅ ያድርጉ፦** [`terraclimate_35.3709N_-1.3218W.csv`](http://files.ntsg.umt.edu/data/ScienceCore/terraclimate_35.3709N_-1.3218W.csv)
+
+ይህ ፋይል ከ1958 እስከ አሁን ድረስ ያለውን የቲያሬት ክልል የአየር ንብረት የጊዜ ተከታታይ መረጃ ይዟል።
+
+<<<SEG c33.L5.C0 comment>>>
+<!-- EN
+# Let's look at just the data since 2014
+-->
+# ከ2014 ጀምሮ ያለውን መረጃ ብቻ እንመልከት
+
+<<<SEG c34 markdown>>>
+<!-- EN
+The TerraClimate dataset includes PET data, calculated as "reference ET" according to the FAO Penman-Monteith approach. In the next lesson, we'll calculate PET ourselves using the Hargreaves method. 
+
+But, for now, let's combine the PET estimate from TerraClimate with the CHIRPS precipitation data to compute a simple hydrologic index of drought.
+-->
+የTerraClimate የመረጃ ስብስብ በFAO Penman-Monteith ዘዴ መሠረት እንደ «የማጣቀሻ ET (reference ET)» የተሰላ የPET መረጃን ያካትታል። በሚቀጥለው ትምህርት PETን በHargreaves ዘዴ ራሳችን እናሰላለን።
+
+ለአሁኑ ግን ቀላል የሃይድሮሎጂያዊ ድርቅ መለኪያ ለማስላት የTerraClimate የPET ግምትን ከCHIRPS የዝናብ መረጃ ጋር እናጣምር።
+
+<<<SEG c36 markdown>>>
+<!-- EN
+We select the first 120 months of the CHIRPS precipitation, compute the average over the Tiaret region, and divide that by TerraClimate PET.
+-->
+የCHIRPS ዝናብን የመጀመሪያዎቹን 120 ወራት እንመርጣለን፤ በቲያሬት ክልል ላይ አማካዩን እናሰላለን፤ ከዚያም ውጤቱን በTerraClimate PET እናካፍላለን።
+
+<<<SEG c37.L3.C0 comment>>>
+<!-- EN
+# NOTE: The CHIRPS data extend monthly through May 2024, but the PET data
+-->
+# ማሳሰቢያ፦ የCHIRPS ወርሃዊ መረጃ እስከ ሜይ 2024 ይዘልቃል፤ የPET መረጃ ግን
+
+<<<SEG c37.L4.C0 comment>>>
+<!-- EN
+#    do not, so we have to subset the CHIRPS data to the first 120 months
+-->
+#    እስከዚያ ስለማይደርስ የCHIRPS መረጃን ወደ መጀመሪያዎቹ 120 ወራት መቁረጥ አለብን
+
+<<<SEG c38 markdown>>>
+<!-- EN
+In the plot above, values greater than 100% indicate months where precipitation supply exceeds demands. We can infer that the excess precipitation restores soil water supply, buffering against water loss in the dry season.
+
+Here, we again see that the recent Tiaret drought is preceded by multiple years of inadequate wet-season precipitation. While most wet seasons supply more than 100% of the water demanded by PET, recent wet seasons have supplied less precipitation than might have been lost through PET.
+-->
+ከላይ ባለው ግራፍ ከ100% በላይ የሆኑ እሴቶች የዝናብ አቅርቦት ከፍላጎቱ የበለጠባቸውን ወራት ያመለክታሉ። ይህ ትርፍ ዝናብ በአፈር ውስጥ ያለውን የውሃ ክምችት እንደሚሞላና በደረቁ ወቅት ከሚደርስ የውሃ ብክነት እንደ መከላከያ እንደሚያገለግል መገመት እንችላለን።
+
+እዚህም በቅርቡ የተከሰተው የቲያሬት ድርቅ ከመከሰቱ በፊት ለበርካታ ዓመታት በቂ ያልሆነ የእርጥብ ወቅት ዝናብ እንደነበረ በድጋሚ እናያለን። አብዛኞቹ የእርጥብ ወቅቶች PET ከሚጠይቀው ውሃ ከ100% በላይ ቢያቀርቡም፣ የቅርብ ጊዜዎቹ የእርጥብ ወቅቶች ግን በPET ሊጠፋ ከሚችለው ያነሰ ዝናብ አቅርበዋል።
+
+<<<SEG c39 markdown>>>
+<!-- EN
+---
+
+## Summary
+
+- There are different types of drought but also different ways of quantifying drought based on climate data. In addition to drought indices like the Palmer Drought Severity Index (PDSI, Palmer 1965) and the Standardized Precipitation-Evapotranspiration Index (SPEI, Vicente-Serrano et al. 2010), a simple water balance approach can be used, where drought conditions are characterized by a large deficit in the water supply. This can be computed as difference between precipitation and potential evapotranspiration (PET).
+
+- A **consistent file-naming scheme,** using a unique identifier like the current date in `YYYYMMDD` format, can help to relate Python code files, derived datasets, and output figures or tables. This makes it easier to figure out what Python script generated a certain output of interest.
+
+- `xarray.open_mfdataset()` can be used to open one or more files using the `dask` library, which will allow for large datasets to be analyzed even if they don't fit into the computer's memory.
+
+- [The **Split-Apply-Combine** workflow](https://xarray.pydata.org/en/v2024.06.0/user-guide/groupby.html) can be used to split a dataset into multiple groups, apply a function over each group, and combine the results together. With `xarray`, the workflow consists of using the `groupby()` method of an `xarray.DataArray`, followed by an aggregation function like `mean()` or `sum()` or the more general `apply()` method.
+
+- The [**Climate Hazards Group InfraRed Precipitation with Station data (CHIRPS) dataset**](https://www.chc.ucsb.edu/data/chirps) combines remote sensing data with global weather station datasets to produce a global gridded record of precipitation.
+
+- [**TerraClimate** (Abatzoglou et al. 2018)](https://climatedataguide.ucar.edu/climate-data/terraclimate-global-high-resolution-gridded-temperature-precipitation-and-other-water), is a global, high-resolution, gridded climate dataset that includes temperature, solar radiation, and potential evapotranspiration.
+-->
+---
+
+## ማጠቃለያ
+
+- የተለያዩ የድርቅ ዓይነቶች አሉ፤ ድርቅን በአየር ንብረት መረጃ ላይ ተመሥርቶ በቁጥር የምንገልጽባቸው የተለያዩ መንገዶችም አሉ። እንደ ፓልመር የድርቅ ክብደት መለኪያ (Palmer Drought Severity Index; PDSI, Palmer 1965) እና SPEI (Standardized Precipitation-Evapotranspiration Index; Vicente-Serrano et al. 2010) ካሉ የድርቅ መለኪያዎች በተጨማሪ፣ ቀላል የውሃ ሚዛን አቀራረብን መጠቀም ይቻላል፤ በዚህ አቀራረብ የድርቅ ሁኔታዎች የሚገለጹት በውሃ አቅርቦት ላይ ባለ ከፍተኛ ጉድለት ነው። ይህም በዝናብና በሊኖር የሚችል ትነትና የዕፅዋት ትንፋሽ (PET) መካከል ያለው ልዩነት ተብሎ ሊሰላ ይችላል።
+
+- እንደ `YYYYMMDD` ቅርጸት ያለውን የዕለቱን ቀን የመሰለ ልዩ መለያ የሚጠቀም **ወጥ የፋይል ስያሜ ሥርዓት**፣ የPython ኮድ ፋይሎችን፣ ከሌላ መረጃ የተዘጋጁ የመረጃ ስብስቦችንና የውጤት ምስሎችን ወይም ሠንጠረዦችን እርስ በርስ ለማዛመድ ይረዳል። ይህም አንድን የምንፈልገውን ውጤት የትኛው የPython ስክሪፕት እንዳመነጨው ለማወቅ ቀላል ያደርገዋል።
+
+- `xarray.open_mfdataset()` አንድ ወይም ከዚያ በላይ ፋይሎችን በ`dask` ላይብረሪ ለመክፈት ሊያገለግል ይችላል፤ ይህም ትልልቅ የመረጃ ስብስቦች በኮምፒውተሩ ሜሞሪ ውስጥ ባይበቁም እንኳ እንዲተነተኑ ያስችላል።
+
+- [የ**Split-Apply-Combine** የሥራ ሂደት](https://xarray.pydata.org/en/v2024.06.0/user-guide/groupby.html) የመረጃ ስብስብን ወደ ብዙ ቡድኖች ለመክፈል፣ በእያንዳንዱ ቡድን ላይ ፋንክሽን ለመተግበርና ውጤቶቹን አንድ ላይ ለማዋሃድ ሊያገለግል ይችላል። በ`xarray` ይህ የሥራ ሂደት የ`xarray.DataArray`ን `groupby()` ሜተድ መጠቀምን፣ ከዚያም እንደ `mean()` ወይም `sum()` ያለ የማጠቃለያ ፋንክሽንን ወይም ይበልጥ አጠቃላይ የሆነውን የ`apply()` ሜተድን መከተልን ያካትታል።
+
+- [**Climate Hazards Group InfraRed Precipitation with Station data (CHIRPS) የመረጃ ስብስብ**](https://www.chc.ucsb.edu/data/chirps) የርቀት ዳሰሳ መረጃን ከዓለም አቀፍ የአየር ሁኔታ መለኪያ ጣቢያዎች የመረጃ ስብስቦች ጋር በማጣመር ዓለም አቀፍ ፍርግርጋዊ የዝናብ መዝገብ ያዘጋጃል።
+
+- [**TerraClimate** (Abatzoglou et al. 2018)](https://climatedataguide.ucar.edu/climate-data/terraclimate-global-high-resolution-gridded-temperature-precipitation-and-other-water) ሙቀትን፣ የፀሐይ ጨረርንና ሊኖር የሚችል ትነትና የዕፅዋት ትንፋሽን የሚያካትት ዓለም አቀፍ፣ ከፍተኛ የቦታ ጥራት ያለው ፍርግርጋዊ የአየር ንብረት የመረጃ ስብስብ ነው።
+
+<<<SEG c40 markdown>>>
+<!-- EN
+---
+
+### More resources
+
+- [GroupBy: Group and Bin Data](https://xarray.pydata.org/en/v2024.06.0/user-guide/groupby.html), `xarray` Documentation
+
+### References
+
+Abatzoglou, J. T., S. Z. Dobrowski, S. A. Parks, and K. C. Hegewisch. 2018. TerraClimate, a high-resolution global dataset of monthly climate and climatic water balance from 1958–2015. *Scientific Data* 5 (1):170191.
+
+Allen, R. G., Pereira, Luis S., Raes, Dirk S., and Smith, Martin eds. 2000. [Crop Evapotranspiration: Guidelines for Computing Crop Water Requirements](https://www.fao.org/4/X0490E/x0490e00.htm.) repr. Rome: Food and Agriculture Organization of the United Nations.
+
+Ault, T. R. 2020. On the essentials of drought in a changing climate. *Science* 368 (6488):256–260.
+
+Palmer, Wayne C. Meteorological drought. Vol. 30. US Department of Commerce, Weather Bureau, 1965.
+
+Wilhite, D. A., and M. H. Glantz. 1985. Understanding the drought phenomenon: The role of definitions. *Water International* 10 (3):111–120.
+
+Wu, I-Pai. 1997. A simple evapotranspiration model for Hawaii: The Hargreaves model. Cooperative Extension Service, College of Tropical Agriculture and Human Resources, University of Hawaii at Manoa. https://www.ctahr.hawaii.edu/oc/freepubs/pdf/EN-106.pdf.
+
+Vicente-Serrano, S. M., S. Beguería, and J. I. López-Moreno. 2010. A multiscalar drought index sensitive to global warming: The Standardized Precipitation Evapotranspiration Index. *Journal of Climate* 23 (7):1696–1718.
+-->
+---
+
+### ተጨማሪ ምንጮች
+
+- [GroupBy: Group and Bin Data](https://xarray.pydata.org/en/v2024.06.0/user-guide/groupby.html)፣ የ`xarray` ሰነድ (documentation)
+
+### ዋቢዎች
+
+Abatzoglou, J. T., S. Z. Dobrowski, S. A. Parks, and K. C. Hegewisch. 2018. TerraClimate, a high-resolution global dataset of monthly climate and climatic water balance from 1958–2015. *Scientific Data* 5 (1):170191.
+
+Allen, R. G., Pereira, Luis S., Raes, Dirk S., and Smith, Martin eds. 2000. [Crop Evapotranspiration: Guidelines for Computing Crop Water Requirements](https://www.fao.org/4/X0490E/x0490e00.htm.) repr. Rome: Food and Agriculture Organization of the United Nations.
+
+Ault, T. R. 2020. On the essentials of drought in a changing climate. *Science* 368 (6488):256–260.
+
+Palmer, Wayne C. Meteorological drought. Vol. 30. US Department of Commerce, Weather Bureau, 1965.
+
+Wilhite, D. A., and M. H. Glantz. 1985. Understanding the drought phenomenon: The role of definitions. *Water International* 10 (3):111–120.
+
+Wu, I-Pai. 1997. A simple evapotranspiration model for Hawaii: The Hargreaves model. Cooperative Extension Service, College of Tropical Agriculture and Human Resources, University of Hawaii at Manoa. https://www.ctahr.hawaii.edu/oc/freepubs/pdf/EN-106.pdf.
+
+Vicente-Serrano, S. M., S. Beguería, and J. I. López-Moreno. 2010. A multiscalar drought index sensitive to global warming: The Standardized Precipitation Evapotranspiration Index. *Journal of Climate* 23 (7):1696–1718.

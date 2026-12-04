@@ -1,0 +1,1037 @@
+<<<SEG c0 markdown>>>
+<!-- EN
+# M2.4 - Processing Long Climate Data Records Concurrently
+
+*Part of:* [**Computational Climate Science**](https://github.com/OpenClimateScience/M2-Computational-Climate-Science) | **Previous Lesson** | **Next Lesson**
+
+**Contents:**
+
+- [Resource limitations in computing](#Resource-limitations-in-computing)
+  - [CPU-bound problems](#CPU-bound-problems)
+- [Concurrent processing for large climate datasets](#Concurrent-processing-for-large-climate-datasets)
+- [Computing PET using Hargreaves equation](#Computing-PET-using-Hargreaves-equation)
+  - [Computing top-of-atmosphere (TOA) radiation](#Computing-top-of-atmosphere-(TOA)-radiation)
+  - [Well-documented functions](#Well-documented-functions)
+  - [Vectorized functions](#Vectorized-functions)
+  - [Deriving variables from `xarray` coordinates](#Deriving-variables-from-xarray-coordinates)
+- [Applying a function to independent chunks](#Applying-a-function-to-independent-chunks)
+  - [Mapping an arbitrary function](#Mapping-an-arbitrary-function)
+- [Profiling computational resources](#Profiling-computational-resources)
+  - [Measuring the wall time of a task with `timeit`](#Measuring-the-wall-time-of-a-task-with-timeit)
+- [Summary](#Summary)
+-->
+# M2.4 - ረጅም የአየር ንብረት መረጃ መዛግብትን በተጓዳኝ ማቀናበር
+
+*የሞጁሉ አካል፦* [**የኮምፒውተር የአየር ንብረት ሳይንስ**](https://github.com/OpenClimateScience/M2-Computational-Climate-Science) | **ያለፈው ትምህርት** | **ቀጣዩ ትምህርት**
+
+**ማውጫ፦**
+
+- [በኮምፒውቲንግ ውስጥ ያሉ የሀብት ውስንነቶች](#Resource-limitations-in-computing)
+  - [በCPU የተገደቡ ችግሮች](#CPU-bound-problems)
+- [ለትልልቅ የአየር ንብረት የመረጃ ስብስቦች ተጓዳኝ ማቀናበር](#Concurrent-processing-for-large-climate-datasets)
+- [የHargreaves ቀመርን በመጠቀም PETን ማስላት](#Computing-PET-using-Hargreaves-equation)
+  - [ከከባቢ አየር አናት (TOA) ላይ ያለውን ጨረር ማስላት](#Computing-top-of-atmosphere-(TOA)-radiation)
+  - [በሚገባ የተሰነዱ ፋንክሽኖች](#Well-documented-functions)
+  - [ቬክተራይዝድ ፋንክሽኖች](#Vectorized-functions)
+  - [ከ`xarray` መጋጠሚያዎች ተለዋዋጮችን ማውጣት](#Deriving-variables-from-xarray-coordinates)
+- [ፋንክሽንን ራሳቸውን በቻሉ ቁራጮች ላይ መተግበር](#Applying-a-function-to-independent-chunks)
+  - [ማንኛውንም ፋንክሽን ማፕ ማድረግ](#Mapping-an-arbitrary-function)
+- [የኮምፒውቲንግ ሀብት ፍጆታን መለካት](#Profiling-computational-resources)
+  - [የአንድን ሥራ የግድግዳ ሰዓት ጊዜ በ`timeit` መለካት](#Measuring-the-wall-time-of-a-task-with-timeit)
+- [ማጠቃለያ](#Summary)
+
+<<<SEG c1 markdown>>>
+<!-- EN
+## Overview
+
+In the previous lesson, we discussed how a simple bucket model can be used to quantify the difference between water supply (precipitation) and water loss (potential evapotranspiration or PET). The ratio of these two quantities is also useful as an index of how much of the water loss is replenished by precipitation:
+$$
+\text{Percentage replenished} \approx 100\times \frac{\text{Precipitation}}{\text{PET}}
+$$
+
+**The method for calculating PET that we will use is [the Hargreaves method](https://www.fao.org/4/X0490E/x0490e07.htm#minimum%20data%20requirements) (Allen et al. 2000), because it only requires temperature data.** We'll use temperature data from MERRA-2 to calculate PET. Then, we'll use precipitation data from CHIRPS, again, to derive our hydrologic drought index.
+
+**While there are many sources of PET data, we're going to calculate PET on our own so that we can get more experience working with large climate datasets.** Along the way, we'll learn how large climate datasets can be processed **concurrently,** which can help to address two common problems:
+
+1. The entire dataset is too large to load into memory all at once;
+2. Data processing can be time-consuming, either because the dataset is so large or because the computations are complex.
+-->
+## አጠቃላይ እይታ
+
+ባለፈው ትምህርት፣ ቀላል የባልዲ ሞዴል (bucket model) በውሃ አቅርቦት (ዝናብ) እና በውሃ ብክነት (ሊኖር የሚችል ትነትና የዕፅዋት ትንፋሽ፣ potential evapotranspiration ወይም PET) መካከል ያለውን ልዩነት ለመለካት እንዴት ሊያገለግል እንደሚችል ተወያይተናል። የእነዚህ ሁለት መጠኖች ጥምርታ ደግሞ ከጠፋው ውሃ ምን ያህሉ በዝናብ (precipitation) እንደሚተካ የሚያሳይ ጠቃሚ መለኪያ (index) ነው፦
+$$
+\text{Percentage replenished} \approx 100\times \frac{\text{Precipitation}}{\text{PET}}
+$$
+
+**PETን ለማስላት የምንጠቀመው [የHargreaves ዘዴን](https://www.fao.org/4/X0490E/x0490e07.htm#minimum%20data%20requirements) (Allen et al. 2000) ነው፤ ምክንያቱም ይህ ዘዴ የሙቀት መረጃን ብቻ ይፈልጋል።** PETን ለማስላት ከMERRA-2 የተገኘ የሙቀት መረጃ እንጠቀማለን። ከዚያም ሃይድሮሎጂያዊ የድርቅ መለኪያችንን ለማውጣት እንደገና ከCHIRPS የተገኘ የዝናብ መረጃ እንጠቀማለን።
+
+**ብዙ የPET መረጃ ምንጮች ቢኖሩም፣ ከትልልቅ የአየር ንብረት የመረጃ ስብስቦች ጋር በመሥራት ተጨማሪ ልምድ እንድናገኝ PETን ራሳችን እናሰላለን።** በዚህ ሂደት ውስጥ ትልልቅ የአየር ንብረት የመረጃ ስብስቦችን **በተጓዳኝ (concurrently)** እንዴት ማቀናበር እንደሚቻል እንማራለን። ይህም ሁለት የተለመዱ ችግሮችን ለመፍታት ይረዳል፦
+
+1. የመረጃ ስብስቡ በሙሉ በአንድ ጊዜ ወደ ሜሞሪ (memory) ለመጫን በጣም ትልቅ ሲሆን፤
+2. የመረጃ ስብስቡ እጅግ ትልቅ በመሆኑ ወይም ስሌቶቹ ውስብስብ በመሆናቸው መረጃን ማቀናበር ብዙ ጊዜ ሲወስድ።
+
+<<<SEG c2 markdown>>>
+<!-- EN
+---
+
+## Resource limitations in computing
+
+Generally, the bigger the dataset, the more computational resources are required to analyze it. But exactly what resources are needed depends on both the data and the kind of analysis we want to perform.
+
+**In computing problems, there are three major kinds of resource limitations or *bottlenecks,* i.e., limiting factors to running a computer algorithm:**
+
+1. **Read and write speed from a file system**
+2. **Computer memory**
+3. **Central processing unit (CPU) clock speed (e.g., 3 GHz)**
+   
+A bottleneck of **Type 1** occurs when we have either very large datasets or slow file-system read-write speeds. The speed of reading and writing from a file system (or hard disk) depends on the medium; solid-state drives are generally faster than spinning disk hard drives. If the drive is a network attached storage (NAS) device instead of the hard-drive on your computer, then the speed of the network connection is also part of Type 1 bottlenecks. **Problems that are limited by a Type 1 bottleneck are called I/O-Bound (Input/Output-Bound).**
+
+A bottleneck of **Type 2** can occur if the dataset is very large and we try to store it all in memory at once, or if our analysis generates too much data in memory. Of course, memory is finite, so data either fits in memory or it doesn't. If our computer program is very sophisticated, it can offload some data stored in memory onto the computer's hard disk. This is called *swapping* and it is extremely slow. Hence, if you are running out of computer memory, your program may not stop due to a lack of memory, but it will slow down severely as it tries to juggle data between memory and hard disk. **Problems that are limited by a Type 2 bottleneck are called Memory-Bound.**
+
+A bottleneck of **Type 3** has a lot less to do with the data and more to do with the algorithm we're running. If we're reading in a huge dataset and just doing a simple unit conversion (for example, multiplying the data by 1000 and then saving it back to disk), then CPU clock speed probably isn't an issue: computers can multiply numbers very fast. But exactly how fast depends on how fast the CPU is. **Problems that are limited by a Type 3 bottleneck are called CPU-Bound.**
+
+### CPU-bound problems
+
+Historically, Type 3 bottlenecks have received the most attention. Improvements in the manufacturing process for CPUs have led to faster and faster chips. Gordon Moore was one of the first to notice the rate of this upward trend, and **Moore's Law** has been an article of faith in the industry for a long time: the tendency for CPU clock speeds to double every 2 years (Moore 1965).
+
+[But there are recent signs that this rate of doubling may be slowing down.](https://www.tomshardware.com/tech-industry/semiconductors/intels-ceo-says-moores-law-is-slowing-to-a-three-year-cadence-but-its-not-dead-yet) There are several reasons for this that are beyond the scope of this lesson (Bohr 2007). A major reason is the problem of heat dissipation. Trying to maintain the same rate of growth in transistors has required making transistors smaller. But the smaller they get, the hotter they get when electricity flows through them. Modern chip design is primarily concerned with trying to keep things from melting!
+
+However, if we combine multiple low-power CPUs together, we can actually get better performance than from a single, high-power CPU. Consider the figure below. With a single CPU, it is only possible to process data in a Sequential or Concurrent scheme. Sequential processing means that only a single task can be worked on before switching to another task.
+
+![](./assets/M2_concurrency.jpg)
+
+*Image by [Kevin Wahome](https://kwahome.medium.com/concurrency-is-not-parallelism-a5451d1cde8d)*
+
+In a **Concurrent scheme,** computers can seamlessly switch between tasks so fast that it appears as if multiple tasks, or **threads,** are being worked on simultaneously. **Concurrency** or **multi-threading** is how single CPUs have allowed us to do multiple tasks for the first few decades of the personal computer. **To get faster computers and mobile phones today, we are now using multiple, low-power CPUs to work on independent tasks simultaneously.** This is the **Parallel scheme.** 
+
+**Today, we'll see how multiple CPUs can be used to break a problem down into smaller parts that can be executed simultaneously.** Some of the tools we're working make it so easy to use a Concurrent or Parallel processing scheme that it can be hard to tell the difference between the two. So, in this lesson, we'll use the terms "Concurrent processing" or "Concurrency" to refer to both the Concurrent and Parallel processing schemes.
+-->
+---
+
+## በኮምፒውቲንግ ውስጥ ያሉ የሀብት ውስንነቶች
+
+በአጠቃላይ፣ የመረጃ ስብስቡ በተለቀ ቁጥር እሱን ለመተንተን የሚያስፈልገው የኮምፒውተር ሀብትም ይጨምራል። ነገር ግን በትክክል ምን ዓይነት ሀብት እንደሚያስፈልግ የሚወሰነው በመረጃው እና ልንሠራው በምንፈልገው የትንተና ዓይነት ላይ ነው።
+
+**በኮምፒውቲንግ ችግሮች ውስጥ ሦስት ዋና ዋና የሀብት ውስንነቶች ወይም *ማነቆዎች (bottlenecks)* አሉ፤ እነዚህም የኮምፒውተር ስልተ ቀመርን (algorithm) ማስኬድ የሚገድቡ ምክንያቶች ናቸው፦**
+
+1. **ከፋይል ሥርዓት (file system) የማንበብና ወደ እሱ የመጻፍ ፍጥነት**
+2. **የኮምፒውተር ሜሞሪ**
+3. **የማዕከላዊ ማቀናበሪያ ክፍል (CPU) የሰዓት ፍጥነት (clock speed) (ለምሳሌ፣ 3 GHz)**
+
+**የ1ኛው ዓይነት** ማነቆ የሚከሰተው በጣም ትልቅ የመረጃ ስብስቦች ሲኖሩን ወይም የፋይል ሥርዓቱ የማንበብና የመጻፍ ፍጥነት ቀርፋፋ ሲሆን ነው። ከፋይል ሥርዓት (ወይም ከሃርድ ዲስክ) የማንበብና የመጻፍ ፍጥነት በማከማቻው ዓይነት ይወሰናል፤ ሶሊድ-ስቴት ድራይቮች (solid-state drives) በአጠቃላይ የሚሽከረከር ዲስክ ካላቸው ሃርድ ድራይቮች ይፈጥናሉ። ድራይቩ በኮምፒውተርዎ ውስጥ ያለ ሃርድ ድራይቭ ሳይሆን በኔትወርክ የተያያዘ ማከማቻ (network attached storage፣ NAS) መሣሪያ ከሆነ፣ የኔትወርክ ግንኙነቱ ፍጥነትም የ1ኛው ዓይነት ማነቆ አካል ይሆናል። **በ1ኛው ዓይነት ማነቆ የተገደቡ ችግሮች I/O-Bound (Input/Output-Bound፣ በግብዓት/ውጤት የተገደቡ) ይባላሉ።**
+
+**የ2ኛው ዓይነት** ማነቆ ሊከሰት የሚችለው የመረጃ ስብስቡ በጣም ትልቅ ሆኖ በሙሉ በአንድ ጊዜ ሜሞሪ ውስጥ ለማስቀመጥ ስንሞክር፣ ወይም ትንተናችን በሜሞሪ ውስጥ ከመጠን በላይ ብዙ መረጃ ሲያመነጭ ነው። እርግጥ ሜሞሪ ውስን ነው፤ ስለዚህ መረጃው ወይ ሜሞሪ ውስጥ ይበቃል፣ ወይ አይበቃም። የኮምፒውተር ፕሮግራማችን በጣም የረቀቀ ከሆነ፣ በሜሞሪ ውስጥ የተቀመጠውን መረጃ በከፊል ወደ ኮምፒውተሩ ሃርድ ዲስክ ማዛወር ይችላል። ይህ *ስዋፒንግ (swapping)* ይባላል፤ እጅግ በጣም ቀርፋፋም ነው። ስለዚህ የኮምፒውተርዎ ሜሞሪ እያለቀ ከሆነ፣ ፕሮግራምዎ በሜሞሪ እጥረት ምክንያት ላይቆም ይችላል፤ ነገር ግን መረጃን በሜሞሪና በሃርድ ዲስክ መካከል ለማመላለስ ሲታገል በከፍተኛ ሁኔታ ይዘገያል። **በ2ኛው ዓይነት ማነቆ የተገደቡ ችግሮች Memory-Bound (በሜሞሪ የተገደቡ) ይባላሉ።**
+
+**የ3ኛው ዓይነት** ማነቆ ከመረጃው ይልቅ በአብዛኛው ከምናስኬደው ስልተ ቀመር ጋር የተያያዘ ነው። ግዙፍ የመረጃ ስብስብ አንብበን ቀላል የአሃድ ለውጥ ብቻ የምንሠራ ከሆነ (ለምሳሌ፣ መረጃውን በ1000 አባዝተን መልሰን ዲስክ ላይ ብናስቀምጥ)፣ የCPU የሰዓት ፍጥነት ምናልባት ችግር ላይሆን ይችላል፤ ኮምፒውተሮች ቁጥሮችን በጣም በፍጥነት ማባዛት ይችላሉና። ነገር ግን ፍጥነታቸው በትክክል ምን ያህል እንደሆነ የሚወሰነው በCPUው ፍጥነት ነው። **በ3ኛው ዓይነት ማነቆ የተገደቡ ችግሮች CPU-Bound (በCPU የተገደቡ) ይባላሉ።**
+
+### በCPU የተገደቡ ችግሮች
+
+ከታሪክ አንጻር፣ ከፍተኛውን ትኩረት ያገኙት የ3ኛው ዓይነት ማነቆዎች ናቸው። የCPU አመራረት ሂደት መሻሻል ይበልጥ እና ይበልጥ ፈጣን የሆኑ ቺፖችን አስገኝቷል። Gordon Moore የዚህን ወደ ላይ የሚያድግ አዝማሚያ ፍጥነት ቀድመው ካስተዋሉት ሰዎች አንዱ ነበር፤ **የMoore ሕግ (Moore's Law)** ደግሞ በኢንዱስትሪው ውስጥ ለረጅም ጊዜ እንደ ጽኑ እምነት ሲታይ ቆይቷል። ሕጉ የCPU የሰዓት ፍጥነት በየ2 ዓመቱ በእጥፍ የማደግ ዝንባሌ እንዳለው ይገልጻል (Moore 1965)።
+
+[ነገር ግን ይህ በእጥፍ የማደግ ፍጥነት እየቀነሰ ሊሆን እንደሚችል የሚያሳዩ የቅርብ ጊዜ ምልክቶች አሉ።](https://www.tomshardware.com/tech-industry/semiconductors/intels-ceo-says-moores-law-is-slowing-to-a-three-year-cadence-but-its-not-dead-yet) ለዚህ በርካታ ምክንያቶች አሉ፤ ሆኖም ከዚህ ትምህርት ወሰን ውጪ ናቸው (Bohr 2007)። ዋነኛው ምክንያት ሙቀትን የማስወገድ ችግር ነው። በትራንዚስተሮች ቁጥር ላይ ያለውን ተመሳሳይ የዕድገት ፍጥነት ለማስቀጠል ትራንዚስተሮችን ማሳነስ አስፈልጓል። ነገር ግን ባነሱ ቁጥር ኤሌክትሪክ በውስጣቸው ሲያልፍ ይበልጥ ይሞቃሉ። የዘመናችን የቺፕ ንድፍ ዋነኛ ትኩረት ነገሮች እንዳይቀልጡ መከላከል ነው!
+
+ይሁን እንጂ፣ አነስተኛ ኃይል የሚጠቀሙ ብዙ CPUዎችን አጣምረን ብንጠቀም ከፍተኛ ኃይል ካለው አንድ CPU የተሻለ አፈጻጸም ማግኘት እንችላለን። ከታች ያለውን ምስል ይመልከቱ። በአንድ CPU መረጃን ማቀናበር የሚቻለው በቅደም ተከተላዊ (Sequential) ወይም በተጓዳኝ (Concurrent) ስልት ብቻ ነው። ቅደም ተከተላዊ ማቀናበር ማለት ወደ ሌላ ሥራ ከመሸጋገራችን በፊት አንድ ሥራ ብቻ መሥራት ማለት ነው።
+
+![](./assets/M2_concurrency.jpg)
+
+*ምስል፦ [Kevin Wahome](https://kwahome.medium.com/concurrency-is-not-parallelism-a5451d1cde8d)*
+
+በ**ተጓዳኝ ስልት (Concurrent scheme)**፣ ኮምፒውተሮች በሥራዎች መካከል እጅግ በፍጥነትና ያለ እንከን ስለሚቀያየሩ ብዙ ሥራዎች ወይም **ትሬዶች (threads)** በአንድ ጊዜ እየተሠሩ ያሉ ይመስላል። በግል ኮምፒውተር የመጀመሪያዎቹ ጥቂት አሥርት ዓመታት ነጠላ CPUዎች ብዙ ሥራዎችን እንድንሠራ ያስቻሉን በ**ተጓዳኝነት (concurrency)** ወይም በ**መልቲ-ትሬዲንግ (multi-threading)** አማካይነት ነው። **ዛሬ ፈጣን ኮምፒውተሮችንና ሞባይል ስልኮችን ለማግኘት፣ ራሳቸውን የቻሉ ሥራዎችን በአንድ ጊዜ እንዲሠሩ አነስተኛ ኃይል የሚጠቀሙ ብዙ CPUዎችን እየተጠቀምን ነው።** ይህ **ትይዩ ስልት (Parallel scheme)** ይባላል።
+
+**ዛሬ ብዙ CPUዎችን በመጠቀም አንድን ችግር በአንድ ጊዜ ሊፈጸሙ ወደሚችሉ ትናንሽ ክፍሎች እንዴት መከፋፈል እንደሚቻል እንመለከታለን።** የምንጠቀምባቸው አንዳንድ መሣሪያዎች ተጓዳኝ ወይም ትይዩ የማቀናበሪያ ስልትን መጠቀም እጅግ ቀላል ስለሚያደርጉት፣ ሁለቱን መለየት ሊያስቸግር ይችላል። ስለዚህ በዚህ ትምህርት «ተጓዳኝ ማቀናበር (Concurrent processing)» ወይም «ተጓዳኝነት (Concurrency)» የሚሉትን ቃላት ለሁለቱም፣ ማለትም ለተጓዳኝና ለትይዩ የማቀናበሪያ ስልቶች፣ እንጠቀማለን።
+
+<<<SEG c3 markdown>>>
+<!-- EN
+---
+
+## Concurrent processing for large climate datasets
+
+As we've seen previously, we can use `earthaccess` to download [MERRA-2](https://gmao.gsfc.nasa.gov/reanalysis/MERRA-2/) data from NASA EarthData Search. We'll be using the daily, aggregated data we used before, with the `short_name` `"M2SDNXSLV"`.
+-->
+---
+
+## ለትልልቅ የአየር ንብረት የመረጃ ስብስቦች ተጓዳኝ ማቀናበር
+
+ቀደም ሲል እንዳየነው፣ [MERRA-2](https://gmao.gsfc.nasa.gov/reanalysis/MERRA-2/) መረጃን ከNASA EarthData Search ለማውረድ `earthaccess`ን መጠቀም እንችላለን። ቀደም ሲል የተጠቀምነውን በየቀኑ የተጠቃለለ መረጃ እንጠቀማለን፤ የዚህ መረጃ `short_name` `"M2SDNXSLV"` ነው።
+
+<<<SEG c5 markdown>>>
+<!-- EN
+#### &#x1F3AF; Best Practice
+
+**Remember: We want to make sure we don't accidentally change our raw data, so these data should be downloaded to a folder reserved for raw data.**
+-->
+#### &#x1F3AF; ምርጥ ተሞክሮ
+
+**ያስታውሱ፦ ጥሬ መረጃችንን (raw data) ሳናውቅ እንዳንቀይር መጠንቀቅ እንፈልጋለን፤ ስለዚህ ይህ መረጃ ለጥሬ መረጃ ብቻ ወደተመደበ ፎልደር መውረድ አለበት።**
+
+<<<SEG c6.L1.C0 comment>>>
+<!-- EN
+# Could take about 1 minute on a broadband connection
+-->
+# በብሮድባንድ ግንኙነት 1 ደቂቃ ገደማ ሊወስድ ይችላል
+
+<<<SEG c7 markdown>>>
+<!-- EN
+Once again, we'll use `xr.open_mfdataset()` to open our collection of files as a single `xarray.Dataset`.
+-->
+አሁንም የፋይሎቻችንን ስብስብ እንደ አንድ `xarray.Dataset` ለመክፈት `xr.open_mfdataset()`ን እንጠቀማለን።
+
+<<<SEG c9 markdown>>>
+<!-- EN
+The MERRA-2 data variables we are interested in are:
+
+- `T2MMAX`, the maximum daily temperature (degrees C)
+- `T2MMEAN`, the mean daily temperature (degrees C)
+- `T2MMIN`, the minimum daily temperature (degrees C)
+
+Note that we have 122 days of data, so the resulting data cube has a time axis of 122 daily time steps. `xarray` has automatically broken our dataset into equal-sized **chunks** that could be processed independently.
+
+&#x1F449; In `xarray`, a **chunk** (also called a **block**) is a piece of our dataset: a defined subset along one or more axes.
+-->
+የምንፈልጋቸው የMERRA-2 የመረጃ ተለዋዋጮች የሚከተሉት ናቸው፦
+
+- `T2MMAX`፣ የቀኑ ከፍተኛ ሙቀት (ዲግሪ ሴልሺየስ)
+- `T2MMEAN`፣ የቀኑ አማካይ ሙቀት (ዲግሪ ሴልሺየስ)
+- `T2MMIN`፣ የቀኑ ዝቅተኛ ሙቀት (ዲግሪ ሴልሺየስ)
+
+የ122 ቀናት መረጃ እንዳለን ልብ ይበሉ፤ ስለዚህ የተገኘው የመረጃ ኪዩብ (data cube) 122 ዕለታዊ የጊዜ እርምጃዎች ያሉት የጊዜ ዘንግ አለው። `xarray` የመረጃ ስብስባችንን ራሳቸውን ችለው ሊቀናበሩ ወደሚችሉ እኩል መጠን ያላቸው **ቁራጮች (chunks)** በራሱ ከፋፍሎታል።
+
+&#x1F449; በ`xarray` ውስጥ **ቁራጭ (chunk)** (**ብሎክ (block)** ተብሎም ይጠራል) የመረጃ ስብስባችን አንድ ክፍል ነው፤ ማለትም በአንድ ወይም ከዚያ በላይ ዘንጎች (axes) ላይ በግልጽ የተወሰነ ንዑስ ክፍል ነው።
+
+<<<SEG c11 markdown>>>
+<!-- EN
+**The size and shape of the chunks are important if we are going to use concurrency.** Consider, for example, if we wanted to calculate long-term trends. With the chunks we currently have, we could not calculate trends because each chunk contains only one time step.
+
+We could try using [the `chunks` argument of `open_mfdataset()`](https://docs.xarray.dev/en/stable/generated/xarray.open_mfdataset.html) to specify that chunks should have 122 elements along the `time` axis...
+-->
+**ተጓዳኝነትን ልንጠቀም ከሆነ የቁራጮቹ መጠንና ቅርጽ ወሳኝ ናቸው።** ለምሳሌ፣ የረጅም ጊዜ አዝማሚያዎችን (trends) ማስላት ብንፈልግ እንበል። አሁን ባሉን ቁራጮች አዝማሚያዎችን ማስላት አንችልም፤ ምክንያቱም እያንዳንዱ ቁራጭ አንድ የጊዜ እርምጃ ብቻ ይዟል።
+
+ቁራጮቹ በ`time` ዘንግ ላይ 122 አባላት እንዲኖራቸው ለመግለጽ [የ`open_mfdataset()` `chunks` አርጉመንትን (argument)](https://docs.xarray.dev/en/stable/generated/xarray.open_mfdataset.html) ለመጠቀም ልንሞክር እንችላለን...
+
+<<<SEG c12.L1.C0 comment>>>
+<!-- EN
+# The "chunks" argument tells xarray what size the chunks should be on one or more axes
+-->
+# የ"chunks" አርጉመንት ቁራጮቹ በአንድ ወይም ከዚያ በላይ ዘንጎች ላይ ምን ያህል መጠን ሊኖራቸው እንደሚገባ ለxarray ይነግረዋል
+
+<<<SEG c13 markdown>>>
+<!-- EN
+However, it's clear that didn't work; each chunk still only has one time step.
+
+#### &#x1F6A9; <span style="color:red">Pay Attention</span>
+
+**This is because the `chunks` argument is evaluated separately for each file.** `xr.open_mfdataset()` opens multiple files and combines them into a single dataset but, in this case, because each file represents a different time step, it can't create chunks that span multiple files.
+
+Alternatively, we can tell `xarray` how big each chunk should be along the `lat` and `lon` axes, because this doesn't require spanning multiple files. Below, we specify chunk sizes that result in just 4 chunks for every file.
+-->
+ሆኖም ይህ እንዳልሠራ ግልጽ ነው፤ እያንዳንዱ ቁራጭ አሁንም አንድ የጊዜ እርምጃ ብቻ አለው።
+
+#### &#x1F6A9; <span style="color:red">ልብ ይበሉ</span>
+
+**ይህ የሆነው የ`chunks` አርጉመንት ለእያንዳንዱ ፋይል በተናጠል ስለሚተገበር ነው።** `xr.open_mfdataset()` ብዙ ፋይሎችን ከፍቶ ወደ አንድ የመረጃ ስብስብ ያጣምራቸዋል፤ በዚህ ጉዳይ ግን እያንዳንዱ ፋይል የተለየ የጊዜ እርምጃን ስለሚወክል፣ ከአንድ በላይ ፋይልን የሚያካልሉ ቁራጮችን መፍጠር አይችልም።
+
+በአማራጭ፣ እያንዳንዱ ቁራጭ በ`lat` እና በ`lon` ዘንጎች ላይ ምን ያህል መጠን ሊኖረው እንደሚገባ ለ`xarray` መንገር እንችላለን፤ ይህ ከአንድ በላይ ፋይልን ማካለል አያስፈልገውም። ከታች፣ ለእያንዳንዱ ፋይል 4 ቁራጮች ብቻ የሚያስገኙ የቁራጭ መጠኖችን እንገልጻለን።
+
+<<<SEG c15 markdown>>>
+<!-- EN
+**If we really needed each chunk to contain the entire `time` axis (122 time steps), we would need to re-chunk the data *after* reading in all the files.** We can do this using [the `chunk()` method of an `xarray.Dataset` or `xarray.DataArray`.](https://docs.xarray.dev/en/stable/generated/xarray.DataArray.chunk.html)
+-->
+**እያንዳንዱ ቁራጭ መላውን የ`time` ዘንግ (122 የጊዜ እርምጃዎች) እንዲይዝ በእርግጥ ቢያስፈልገን ኖሮ፣ ሁሉንም ፋይሎች ካነበብን *በኋላ* መረጃውን እንደገና መከፋፈል (re-chunk) ይኖርብናል።** ይህንንም [የ`xarray.Dataset` ወይም የ`xarray.DataArray` `chunk()` ሜተድን (method) በመጠቀም](https://docs.xarray.dev/en/stable/generated/xarray.DataArray.chunk.html) ማድረግ እንችላለን።
+
+<<<SEG c16.L1.C0 comment>>>
+<!-- EN
+# TODO Re-chunking the data *after* loading is generally inefficient, but might be necessary; 
+-->
+# TODO መረጃውን ከጫንን *በኋላ* እንደገና መከፋፈል በአጠቃላይ ቀልጣፋ አይደለም፤ ሆኖም አስፈላጊ ሊሆን ይችላል፤
+
+<<<SEG c16.L2.C0 comment>>>
+<!-- EN
+#    give example of "what if" we were interested in calculating trends
+-->
+#    አዝማሚያዎችን ማስላት ብንፈልግ «ምን ይሆናል» የሚል ምሳሌ ጨምር
+
+<<<SEG c17 markdown>>>
+<!-- EN
+#### &#x1F3AF; Best Practice
+
+In general, it's best to use the `chunks` argument because re-chunking the data is inefficient. However, in cases where you need chunks to span multiple files, you will have to re-chunk the data using the `chunk()` method.
+
+In this case, we don't actually need chunks to with 122 time steps. We are fine with whatever chunking `xarray` does by default. If we set `chunks = 'auto'`, then `xarray` will choose to load all the input files into memory at once; hence, there is one chunk per file.
+-->
+#### &#x1F3AF; ምርጥ ተሞክሮ
+
+መረጃውን እንደገና መከፋፈል ቀልጣፋ ስላልሆነ፣ በአጠቃላይ የ`chunks` አርጉመንትን መጠቀም የተሻለ ነው። ሆኖም ቁራጮች ከአንድ በላይ ፋይልን እንዲያካልሉ በሚያስፈልግበት ሁኔታ፣ `chunk()` ሜተድን በመጠቀም መረጃውን እንደገና መከፋፈል ይኖርብዎታል።
+
+በዚህ ጉዳይ 122 የጊዜ እርምጃዎች ያሏቸው ቁራጮች በእርግጥ አያስፈልጉንም። `xarray` በነባሪነት (by default) በሚያደርገው ማንኛውም ክፍፍል ረክተናል። `chunks = 'auto'` ብለን ካስቀመጥን፣ `xarray` ሁሉንም የግብዓት ፋይሎች በአንድ ጊዜ ወደ ሜሞሪ ለመጫን ይመርጣል፤ ስለዚህ ለእያንዳንዱ ፋይል አንድ ቁራጭ ይኖራል።
+
+<<<SEG c19 markdown>>>
+<!-- EN
+&#x1F449; **Notice how fast each of the above code blocks was executed.** That's because `xarray` hasn't actually loaded any data into memory yet. Remember **lazy evaluation?** Again, `xarray` will not load data into memory until the last minute, when it's absolutely necessary to do so. And `xarray` doesn't need to load data into memory in order to give us the information we were looking at above. It just read a little bit of information from each file to learn how to *represent* the complete dataset.
+-->
+&#x1F449; **ከላይ ያሉት የኮድ ብሎኮች እያንዳንዳቸው ምን ያህል በፍጥነት እንደተፈጸሙ ልብ ይበሉ።** ይህ የሆነው `xarray` እስካሁን ምንም መረጃ ወደ ሜሞሪ ስላልጫነ ነው። **የዘገየ ስሌትን (lazy evaluation)** ያስታውሳሉ? `xarray` መረጃን ወደ ሜሞሪ የሚጭነው እስከ መጨረሻው ደቂቃ ቆይቶ፣ ይህን ማድረግ ፈጽሞ አስፈላጊ ሲሆን ብቻ ነው። ከላይ ስንመለከተው የነበረውን መረጃ ለመስጠትም `xarray` መረጃን ወደ ሜሞሪ መጫን አያስፈልገውም። መላውን የመረጃ ስብስብ እንዴት *እንደሚወክል* ለማወቅ ከእያንዳንዱ ፋይል ጥቂት መረጃ ብቻ አንብቧል።
+
+<<<SEG c20 markdown>>>
+<!-- EN
+---
+
+## Computing PET using Hargreaves equation
+
+In order to calculate the Precipitation-to-PET ratio, we'll first need to use the Hargreaves equation to calculate PET:
+$$
+\text{PET} = 0.0023 \times R_A \times \sqrt{T_{max} - T_{min}} \times (T + 17.8)
+$$
+
+Above, $R_A$ is the top-of-atmosphere (TOA) solar radiation and $T$, $T_{max}$, and $T_{min}$ are the mean, maximum, and minimum temperatures, respectively.
+
+#### &#x1F3AF; Best Practice
+
+The Hargreaves equation is just complex enough that we need to develop multiple data-processing steps to get to our goal, which is the Precipitation-to-PET ratio for a defined region. This effort will require that we pay attention to several potential pitfalls of computational data science:
+
+- Ensuring that processing steps are done in the correct order, so that data structures and/or Python variables are correctly initialized.
+- Ensuring that measurement units are correct and compatible between different data processing steps.
+- Documenting each processing step so that we can identify potential errors and so that a third party can verify or reproduce our analysis.
+
+A technique from computer science called **decomposition** can help us to plan our analysis. **Decomposition** involves breaking a problem down into a series of independent, manageable steps. We might decompose our problem into these steps:
+
+1. Load the required temperature data inputs.
+2. Calculate top-of-atmosphere (TOA) solar radiation.
+3. Calculate potential evapotranspiration (PET) using the Hargreaves equation.
+4. Compute the Precipitation-to-PET ratio.
+
+**These ordered steps should help us to organize our workflow in a way that someone else can easily understand.** We've already loaded the required temperature data (Step 1), so let's move on to calculating TOA radiation.
+-->
+---
+
+## የHargreaves ቀመርን በመጠቀም PETን ማስላት
+
+የዝናብ-ለ-PET ጥምርታን ለማስላት በመጀመሪያ PETን በHargreaves ቀመር ማስላት ይኖርብናል፦
+$$
+\text{PET} = 0.0023 \times R_A \times \sqrt{T_{max} - T_{min}} \times (T + 17.8)
+$$
+
+ከላይ ባለው ቀመር $R_A$ ከከባቢ አየር አናት (top-of-atmosphere፣ TOA) ላይ ያለው የፀሐይ ጨረር ሲሆን፣ $T$፣ $T_{max}$ እና $T_{min}$ ደግሞ በቅደም ተከተል አማካይ፣ ከፍተኛ እና ዝቅተኛ ሙቀቶች ናቸው።
+
+#### &#x1F3AF; ምርጥ ተሞክሮ
+
+የHargreaves ቀመር ወደ ግባችን ለመድረስ በርካታ የመረጃ ማቀናበሪያ እርምጃዎችን እንድናዘጋጅ የሚያስገድድ ያህል ውስብስብ ነው፤ ግባችንም ለአንድ የተወሰነ አካባቢ የዝናብ-ለ-PET ጥምርታን ማግኘት ነው። ይህ ጥረት በኮምፒውቲንግ የመረጃ ሳይንስ ውስጥ ሊያጋጥሙ ለሚችሉ በርካታ ወጥመዶች ትኩረት እንድንሰጥ ይጠይቀናል፦
+
+- የመረጃ አወቃቀሮችና/ወይም የPython ተለዋዋጮች በትክክል እንዲጀመሩ (initialized)፣ የማቀናበሪያ እርምጃዎቹ በትክክለኛው ቅደም ተከተል መፈጸማቸውን ማረጋገጥ።
+- የመለኪያ አሃዶች ትክክለኛ መሆናቸውንና በተለያዩ የማቀናበሪያ እርምጃዎች መካከል የሚጣጣሙ መሆናቸውን ማረጋገጥ።
+- ሊፈጠሩ የሚችሉ ስህተቶችን ለይተን ማወቅ እንድንችል፣ እንዲሁም ሦስተኛ ወገን ትንተናችንን ማረጋገጥ ወይም መድገም እንዲችል፣ እያንዳንዱን የማቀናበሪያ እርምጃ መሰነድ።
+
+ከኮምፒውተር ሳይንስ የተገኘ **መከፋፈል (decomposition)** የሚባል ዘዴ ትንተናችንን ለማቀድ ሊረዳን ይችላል። **መከፋፈል** አንድን ችግር ራሳቸውን ወደቻሉና በቀላሉ ሊተዳደሩ ወደሚችሉ ተከታታይ እርምጃዎች መበተን ማለት ነው። ችግራችንን በሚከተሉት እርምጃዎች ልንከፋፍለው እንችላለን፦
+
+1. የሚያስፈልጉትን የሙቀት መረጃ ግብዓቶች መጫን።
+2. ከከባቢ አየር አናት (TOA) ላይ ያለውን የፀሐይ ጨረር ማስላት።
+3. የHargreaves ቀመርን በመጠቀም ሊኖር የሚችል ትነትና የዕፅዋት ትንፋሽን (PET) ማስላት።
+4. የዝናብ-ለ-PET ጥምርታን ማስላት።
+
+**እነዚህ በቅደም ተከተል የተቀመጡ እርምጃዎች የሥራ ሂደታችንን (workflow) ሌላ ሰው በቀላሉ ሊረዳው በሚችል መንገድ እንድናደራጅ ይረዱናል።** የሚያስፈልገውን የሙቀት መረጃ አስቀድመን ጭነናል (1ኛ እርምጃ)፤ ስለዚህ ወደ TOA ጨረር ስሌት እንሸጋገር።
+
+<<<SEG c21 markdown>>>
+<!-- EN
+### Computing top-of-atmosphere (TOA) radiation
+
+Here is a function for calculating TOA radiation, [based on FAO guidance.](https://www.fao.org/4/X0490E/x0490e07.htm#radiation)
+-->
+<a id="Computing-top-of-atmosphere-(TOA)-radiation"></a>
+
+### ከከባቢ አየር አናት (TOA) ላይ ያለውን ጨረር ማስላት
+
+የTOA ጨረርን ለማስላት የሚያገለግል ፋንክሽን (function) ከዚህ በታች ቀርቧል፤ [ፋንክሽኑ በFAO መመሪያ ላይ የተመሠረተ ነው።](https://www.fao.org/4/X0490E/x0490e07.htm#radiation)
+
+<<<SEG c22.L34.C28 comment>>>
+<!-- EN
+# [MJ m-2 day-1]
+-->
+# [MJ m-2 day-1]
+
+<<<SEG c22.L37.C4 comment>>>
+<!-- EN
+# Convert latitude from degrees to radians
+-->
+# ኬክሮስን (latitude) ከዲግሪ ወደ ራዲያን መቀየር
+
+<<<SEG c22.L39.C4 comment>>>
+<!-- EN
+# Inverse Earth-Sun distance (relative), as a function of day-of-year (DOY)
+-->
+# የምድር-ፀሐይ ተገላቢጦሽ (አንጻራዊ) ርቀት፣ እንደ የዓመቱ ቀን (DOY) ፋንክሽን
+
+<<<SEG c22.L41.C4 comment>>>
+<!-- EN
+# Solar declination, as a function of DOY
+-->
+# የፀሐይ ዝንባሌ (solar declination)፣ እንደ DOY ፋንክሽን
+
+<<<SEG c22.L44.C4 comment>>>
+<!-- EN
+# Sunset hour angle; we use np.where() below to guard against
+-->
+# የፀሐይ መጥለቂያ ሰዓት ማዕዘን (sunset hour angle)፤ የarccos() አርጉመንት ከ[-1, 1] ውጪ ሲሆን
+
+<<<SEG c22.L45.C4 comment>>>
+<!-- EN
+#   warnings where arccos() would return invalid values, which
+-->
+#   ፋንክሽኑ ልክ ያልሆኑ እሴቶችን ይመልሳል፤ በዚህ ምክንያት የሚመጡ ማስጠንቀቂያዎችን ለመከላከል
+
+<<<SEG c22.L46.C4 comment>>>
+<!-- EN
+#   happens when the argument is outside [-1, 1]
+-->
+#   ከታች np.where()ን እንጠቀማለን
+
+<<<SEG c22.L51.C4 comment>>>
+<!-- EN
+# Incident radiation, depends only on the relative earth-sun distance
+-->
+# የሚደርሰው ጨረር (incident radiation)፤ የሚወሰነው በአንጻራዊ የምድር-ፀሐይ ርቀት ብቻ ነው
+
+<<<SEG c23 markdown>>>
+<!-- EN
+### Well-documented functions
+
+**There are several things to note about this function.**
+
+There is a **function-level docstring** that provides rich information about the purpose and use of the function. In addition to the important "Parameters" and "Return" value sections, we have provided a simple, human-readable form of the equation we're using to calculate TOA radiation. We also provided a link to the FAO document where this equation came from. These are all very important things to include so that someone else can figure out how we're calculating TOA radiation. These things also help us to later verify that we're performing calculations correctly.
+
+In the **Parameters** section, we made sure to define the measurement units required for each input parameter. This is *extremely* important. In the above example, we would get a different, and incorrect, answer if `latitude` was given in radians instead of degrees. We also indicated the Python **data type,** e.g., `float`. This is also important to include because, when a computation involves the wrong data type, it is often difficult to figure out that the error is due to an incorrect data type.
+
+**Variable names** are chosen carefully. We use `latitude` instead of a name like `x`, which is too short and could signify multiple things. We also defined a variable `latitude_radians` to distinguish when we are using latitude in radians, as opposed to degrees. While `latitude` could have been written as `latitude_degrees`, we decided to compromise clarity for a shorter name in this case, although clarity is usually most important. Ultimately, there are some subjective choices to be made, but you should consider choosing variable names that communicate the meaning *and* the measurement units of the quantity they represent. If that is hard to, **inline comments** can help to keep track of units, as we did with the inline comment next to `solar_constant`.
+
+**Constants** are defined at the top of our function: `pi` and `solar_constant`. While many people might recognize a number like 3.14 as the number pi, defining it as a variable, `pi`, in our function makes this more clear and allows for us to control the precision of this number in one place. In general, constants should be defined only once!
+
+**Comments** are used frequently. In particular, where there are complex calculation steps to obtain the `sunset_hour_angle`, we have a long comment above the code to explain what it does. If we need to use intermediate variables in our calculation, we can use less informative variable names, like `_hour_angle`. In Python, variable names that begin with the underscore, `_`, signal to users that the variable is less important or can be ignored.
+
+For long calculations, like the `return` value of our function, it can be helpful to break them up into smaller, more meaningful quantities, paying attention to the order of operations. This is why we defined the `inc_radiation` variable. When a calculation can't be broken down into meaningful parts, it can improve readability to break the equation across multiple lines, as we did by creating a line break after a `+` operation.
+
+Finally, note that we included **assertions,** using the `assert` keyword, to help ensure that users call this function correctly. Consider what happens when the wrong data type, or an out-of-range value, is provided for the `doy` argument:
+-->
+### በሚገባ የተሰነዱ ፋንክሽኖች
+
+**ስለዚህ ፋንክሽን ልብ ልንላቸው የሚገቡ በርካታ ነገሮች አሉ።**
+
+ስለ ፋንክሽኑ ዓላማና አጠቃቀም የበለጸገ መረጃ የሚሰጥ **የፋንክሽን ደረጃ ዶክስትሪንግ (function-level docstring)** አለ። ከአስፈላጊዎቹ «Parameters» እና «Return» የእሴት ክፍሎች በተጨማሪ፣ የTOA ጨረርን ለማስላት የምንጠቀምበትን ቀመር ቀላልና ሰው በቀላሉ ሊያነበው በሚችል መልኩ አቅርበናል። ቀመሩ የተገኘበትን የFAO ሰነድ ማስፈንጠሪያ (link) ጭምር አካተናል። ሌላ ሰው የTOA ጨረርን እንዴት እንደምናሰላ እንዲገነዘብ እነዚህን ሁሉ ማካተት በጣም አስፈላጊ ነው። በተጨማሪም ስሌቶቹን በትክክል እየሠራን መሆናችንን በኋላ ለማረጋገጥ ይረዱናል።
+
+በ**Parameters** ክፍል ውስጥ ለእያንዳንዱ የግብዓት ፓራሜትር የሚያስፈልጉትን የመለኪያ አሃዶች መግለጻችንን አረጋግጠናል። ይህ *እጅግ* አስፈላጊ ነው። ከላይ ባለው ምሳሌ፣ `latitude` በዲግሪ ፈንታ በራዲያን ቢሰጥ የተለየና የተሳሳተ መልስ እናገኝ ነበር። የPython **የመረጃ ዓይነትንም (data type)**፣ ለምሳሌ `float`ን፣ ገልጸናል። ይህንንም ማካተት አስፈላጊ ነው፤ ምክንያቱም አንድ ስሌት የተሳሳተ የመረጃ ዓይነት ሲጠቀም፣ ስህተቱ የተፈጠረው በዚሁ ምክንያት መሆኑን ማወቅ ብዙ ጊዜ አስቸጋሪ ነው።
+
+**የተለዋዋጭ ስሞች (variable names)** በጥንቃቄ ተመርጠዋል። በጣም አጭር የሆነና ብዙ ነገሮችን ሊያመለክት የሚችል እንደ `x` ያለ ስም ከመጠቀም ይልቅ `latitude`ን እንጠቀማለን። ኬክሮስን በዲግሪ ሳይሆን በራዲያን የምንጠቀምበትን ሁኔታ ለመለየትም `latitude_radians` የሚባል ተለዋዋጭ ገልጸናል። `latitude` እንደ `latitude_degrees` ተብሎ ሊጻፍ ይችል ነበር፤ በዚህ ጉዳይ ግን ለአጭር ስም ስንል ግልጽነትን መሥዋዕት ለማድረግ ወስነናል፤ ምንም እንኳ ብዙውን ጊዜ ግልጽነት ከሁሉ በላይ አስፈላጊ ቢሆንም። በመጨረሻ ላይ በግል ምርጫ የሚወሰኑ አንዳንድ ውሳኔዎች መኖራቸው አይቀርም፤ ነገር ግን የሚወክሉትን መጠን ትርጉም *እና* የመለኪያ አሃድ የሚያስተላልፉ የተለዋዋጭ ስሞችን ለመምረጥ ያስቡበት። ይህ አስቸጋሪ ከሆነ፣ ከ`solar_constant` አጠገብ ባለው የመስመር ውስጥ አስተያየት እንዳደረግነው፣ **የመስመር ውስጥ አስተያየቶች (inline comments)** አሃዶችን ለመከታተል ሊረዱ ይችላሉ።
+
+**ቋሚ እሴቶች (constants)** በፋንክሽናችን አናት ላይ ተገልጸዋል፦ `pi` እና `solar_constant`። ብዙ ሰዎች እንደ 3.14 ያለውን ቁጥር የፓይ (pi) ቁጥር መሆኑን ሊያውቁ ቢችሉም፣ በፋንክሽናችን ውስጥ `pi` የሚባል ተለዋዋጭ አድርገን መግለጻችን ይበልጥ ግልጽ ያደርገዋል፤ የቁጥሩን ትክክለኛነት (precision) በአንድ ቦታ ለመቆጣጠርም ያስችለናል። በአጠቃላይ፣ ቋሚ እሴቶች መገለጽ ያለባቸው አንድ ጊዜ ብቻ ነው!
+
+**አስተያየቶች (comments)** በብዛት ጥቅም ላይ ውለዋል። በተለይም `sunset_hour_angle`ን ለማግኘት ውስብስብ የስሌት እርምጃዎች ባሉበት ቦታ፣ ኮዱ ምን እንደሚሠራ ለማብራራት ከኮዱ በላይ ረጅም አስተያየት አስፍረናል። በስሌታችን ውስጥ መካከለኛ (intermediate) ተለዋዋጮችን መጠቀም ካስፈለገን፣ እንደ `_hour_angle` ያሉ ብዙም ገላጭ ያልሆኑ የተለዋዋጭ ስሞችን መጠቀም እንችላለን። በPython ውስጥ በስር መስመር (underscore)፣ `_`፣ የሚጀምሩ የተለዋዋጭ ስሞች ተለዋዋጩ ብዙም አስፈላጊ እንዳልሆነ ወይም ችላ ሊባል እንደሚችል ለተጠቃሚዎች ያመለክታሉ።
+
+እንደ ፋንክሽናችን `return` እሴት ያሉ ረጅም ስሌቶችን፣ የስሌቶችን ቅደም ተከተል በመጠበቅ ወደ ትናንሽና ትርጉም ያላቸው መጠኖች መከፋፈል ጠቃሚ ሊሆን ይችላል። `inc_radiation` የሚባለውን ተለዋዋጭ የገለጽነውም ለዚህ ነው። አንድ ስሌት ትርጉም ወዳላቸው ክፍሎች ሊከፋፈል በማይችልበት ጊዜ፣ ቀመሩን በብዙ መስመሮች ላይ ከፋፍሎ መጻፍ ተነባቢነቱን ሊያሻሽል ይችላል፤ እኛም ከአንድ `+` ስሌት በኋላ መስመሩን በመስበር ይህንኑ አድርገናል።
+
+በመጨረሻም፣ ተጠቃሚዎች ይህን ፋንክሽን በትክክል እንዲጠሩት ለማገዝ የ`assert` ቁልፍ ቃልን በመጠቀም **ማረጋገጫዎችን (assertions)** እንዳካተትን ልብ ይበሉ። ለ`doy` አርጉመንት የተሳሳተ የመረጃ ዓይነት ወይም ከተፈቀደው ክልል ውጪ የሆነ እሴት ሲሰጥ ምን እንደሚፈጠር ይመልከቱ፦
+
+<<<SEG c26 markdown>>>
+<!-- EN
+#### &#x1F3C1; Challenge: Writing a well-documented function
+
+Now that we've reviewed what makes a well-documented function, **write the function for the next step of our analysis.** The equation below can be used to calculate PET. Write a well-documented Python function called `potential_et()` that returns PET in units of millimeters per day (mm day$^{-1}$).
+
+$$
+\text{PET} = 0.0023 \times R_A \times \sqrt{T_{max} - T_{min}} \times (T + 17.8)
+$$
+
+The inputs to the `potential_et()` function are:
+
+- $R_A$ is the top-of-atmosphere solar radiation, in mm H$_2$O equivalent per month
+- $T_{max}$ is the monthly maximum temperature, in degrees C
+- $T_{min}$ is the monthly minimum temperature, in degrees C
+- $T$ is the monthly average temperature, in degrees C
+
+**Hint:** There is an `np.sqrt()` function for calculating square roots.
+
+Start with editing the function below.
+-->
+#### &#x1F3C1; ተግዳሮት፦ በሚገባ የተሰነደ ፋንክሽን መጻፍ
+
+አንድን ፋንክሽን በሚገባ የተሰነደ የሚያደርገውን ነገር ከከለስን በኋላ፣ **ለትንተናችን ቀጣይ እርምጃ የሚሆነውን ፋንክሽን ይጻፉ።** ከታች ያለው ቀመር PETን ለማስላት ሊያገለግል ይችላል። PETን በሚሊሜትር በቀን (mm day$^{-1}$) አሃድ የሚመልስ፣ `potential_et()` የሚባል በሚገባ የተሰነደ የPython ፋንክሽን ይጻፉ።
+
+$$
+\text{PET} = 0.0023 \times R_A \times \sqrt{T_{max} - T_{min}} \times (T + 17.8)
+$$
+
+የ`potential_et()` ፋንክሽን ግብዓቶች የሚከተሉት ናቸው፦
+
+- $R_A$ ከከባቢ አየር አናት ላይ ያለው የፀሐይ ጨረር ነው፤ አሃዱ በወር mm H$_2$O አቻ ነው
+- $T_{max}$ ወርሃዊ ከፍተኛ ሙቀት ነው፤ በዲግሪ ሴልሺየስ
+- $T_{min}$ ወርሃዊ ዝቅተኛ ሙቀት ነው፤ በዲግሪ ሴልሺየስ
+- $T$ ወርሃዊ አማካይ ሙቀት ነው፤ በዲግሪ ሴልሺየስ
+
+**ፍንጭ፦** ካሬ ሥርን (square root) ለማስላት የሚያገለግል `np.sqrt()` የሚባል ፋንክሽን አለ።
+
+ከታች ያለውን ፋንክሽን በማስተካከል ይጀምሩ።
+
+<<<SEG c28 markdown>>>
+<!-- EN
+Expand the cell below to see one solution to this problem.
+-->
+ለዚህ ችግር አንድ መፍትሔ ለማየት ከታች ያለውን ሴል ይዘርጉ (expand)።
+
+<<<SEG c30 markdown>>>
+<!-- EN
+If the function is written correctly, when it is called with the arguments below, you should get a value close to `3.1`.
+-->
+ፋንክሽኑ በትክክል ከተጻፈ፣ ከታች ባሉት አርጊዩመንቶች ሲጠራ ወደ `3.1` የቀረበ እሴት ማግኘት አለብዎት።
+
+<<<SEG c32 markdown>>>
+<!-- EN
+### Vectorized functions
+
+Let's review how to call the Python functions we wrote.
+-->
+### ቬክተራይዝድ ፋንክሽኖች
+
+የጻፍናቸውን የPython ፋንክሽኖች እንዴት እንደምንጠራ እንከልስ።
+
+<<<SEG c34 markdown>>>
+<!-- EN
+Recall that, because NumPy arrays are treated just like numbers, we can call the `toa_radiation()` function with an array of numbers for one of the arguments.
+-->
+የNumPy አሬይዎች (arrays) ልክ እንደ ቁጥሮች ስለሚስተናገዱ፣ ለአንዱ አርጉመንት የቁጥሮች አሬይ በመስጠት የ`toa_radiation()` ፋንክሽንን መጥራት እንደምንችል ያስታውሱ።
+
+<<<SEG c36 markdown>>>
+<!-- EN
+In computer science, using a function in this way is called **vectorization** and functions that are compatible with both a single number, as in `toa_radiation(32, 200)`, or an array of numbers, as in `toa_radiation(lats, 200)`, are called **vectorized functions.** Because we are almost always working with arrays of data, rather than single numbers, **vectorized functions** are very important.
+
+For example, vectorization allows us to plot the TOA radiation as a function of a range of dates. The latitude value remains the same for each value of `doy`, so that mathematical operations that depend both on day-of-year and latitude look something like adding or multiplying a single number (latitude) to an array of numbers (days of the year).
+-->
+በኮምፒውተር ሳይንስ፣ ፋንክሽንን በዚህ መንገድ መጠቀም **ቬክተራይዜሽን (vectorization)** ይባላል። እንደ `toa_radiation(32, 200)` ከአንድ ቁጥር ጋርም ሆነ እንደ `toa_radiation(lats, 200)` ከቁጥሮች አሬይ ጋር መሥራት የሚችሉ ፋንክሽኖች ደግሞ **ቬክተራይዝድ ፋንክሽኖች (vectorized functions)** ይባላሉ። ሁልጊዜ ማለት ይቻላል የምንሠራው ከነጠላ ቁጥሮች ይልቅ ከመረጃ አሬይዎች ጋር ስለሆነ፣ **ቬክተራይዝድ ፋንክሽኖች** በጣም አስፈላጊ ናቸው።
+
+ለምሳሌ፣ ቬክተራይዜሽን የTOA ጨረርን በተከታታይ ቀናት ላይ እንደ ፋንክሽን በግራፍ ለማሳየት ያስችለናል። የኬክሮስ እሴቱ ለእያንዳንዱ የ`doy` እሴት ተመሳሳይ ሆኖ ይቆያል፤ ስለዚህ በዓመቱ ቀንም ሆነ በኬክሮስ ላይ የተመሠረቱ የሂሳብ ስሌቶች፣ አንድን ነጠላ ቁጥር (ኬክሮስ) ከቁጥሮች አሬይ (የዓመቱ ቀናት) ጋር እንደ መደመር ወይም ማባዛት ያሉ ይሆናሉ።
+
+<<<SEG c38 markdown>>>
+<!-- EN
+**However, if we have two or more input arrays, they need to be compatible.** Below, we get an error because we're trying to multiple two arrays with incompatible shapes. While `lats` has only 3 elements, `doy` has 365 elements.
+-->
+**ሆኖም ሁለት ወይም ከዚያ በላይ የግብዓት አሬይዎች ካሉን፣ እርስ በርሳቸው የሚጣጣሙ መሆን አለባቸው።** ከታች፣ የማይጣጣሙ ቅርጾች ያሏቸውን ሁለት አሬይዎች ለማባዛት እየሞከርን ስለሆነ ስህተት (error) እናገኛለን። `lats` 3 አባላት ብቻ ሲኖሩት፣ `doy` ግን 365 አባላት አሉት።
+
+<<<SEG c39.L1.C0 comment>>>
+<!-- EN
+# Won't work because array shapes are incompatible
+-->
+# የአሬይዎቹ ቅርጾች ስለማይጣጣሙ አይሠራም
+
+<<<SEG c40 markdown>>>
+<!-- EN
+The only way to fix this without changing our function is to make our two arrays compatible. We could reshape them so that they are 2-dimensional, $T\times N$ arrays, where $T$ is the number of days in `doy` and $N$ is the number of different latitudes in `lats`. This works well but may be confusing in some cases, because now we have a much larger, 2-dimensional array to work with.
+-->
+ፋንክሽናችንን ሳንቀይር ይህንን ለማስተካከል ያለው ብቸኛ መንገድ ሁለቱን አሬይዎች እንዲጣጣሙ ማድረግ ነው። ቅርጻቸውን ቀይረን $T\times N$ የሆኑ ባለ 2-ልኬት (2-dimensional) አሬይዎች ልናደርጋቸው እንችላለን፤ እዚህ $T$ በ`doy` ውስጥ ያሉት ቀናት ብዛት፣ $N$ ደግሞ በ`lats` ውስጥ ያሉት የተለያዩ ኬክሮሶች ብዛት ነው። ይህ በሚገባ ይሠራል፤ ነገር ግን አሁን የምንሠራበት እጅግ ትልቅ ባለ 2-ልኬት አሬይ ስለሚኖረን፣ በአንዳንድ ሁኔታዎች ግራ ሊያጋባ ይችላል።
+
+<<<SEG c42 markdown>>>
+<!-- EN
+### Deriving variables from `xarray` coordinates
+
+Vectorization will be key to computing PET for our gridded temperatures dataset, because we have multiple latitudes and multiple days-of-the-year to consider when computing TOA radiation. Consider our dataset's coordinates, below.
+-->
+<a id="Deriving-variables-from-xarray-coordinates"></a>
+
+### ከ`xarray` መጋጠሚያዎች ተለዋዋጮችን ማውጣት
+
+የTOA ጨረርን ስናሰላ ብዙ ኬክሮሶችንና ብዙ የዓመቱን ቀናት ከግምት ውስጥ ማስገባት ስላለብን፣ ለፍርግርጋዊ (gridded) የሙቀት መረጃ ስብስባችን PETን ለማስላት ቬክተራይዜሽን ቁልፍ ሚና ይጫወታል። ከታች ያሉትን የመረጃ ስብስባችንን መጋጠሚያዎች (coordinates) ይመልከቱ።
+
+<<<SEG c44 markdown>>>
+<!-- EN
+**We need to derive:**
+
+- The latitude for every pixel
+- The day-of-year for every pixel
+
+The MERRA-2 temperatures dataset has 361 latitude bins represented.
+-->
+**ማውጣት ያለብን፦**
+
+- የእያንዳንዱን ፒክሰል ኬክሮስ
+- የእያንዳንዱን ፒክሰል የዓመቱ ቀን
+
+የMERRA-2 የሙቀት መረጃ ስብስብ 361 የኬክሮስ ክፍሎች (bins) አሉት።
+
+<<<SEG c46 markdown>>>
+<!-- EN
+One step towards vectorization is to convert our 1-dimensional array of latitudes into a *grid* of latitudes, since every pixel must have a latitude value!
+-->
+እያንዳንዱ ፒክሰል የኬክሮስ እሴት ሊኖረው ስለሚገባ፣ ወደ ቬክተራይዜሽን የሚወስደን አንዱ እርምጃ ባለ 1-ልኬት የኬክሮስ አሬያችንን ወደ ኬክሮሶች *ፍርግርግ* መቀየር ነው!
+
+<<<SEG c49 markdown>>>
+<!-- EN
+#### &#x1F6A9; <span style="color:red">Pay Attention</span>
+
+Our latitudes seem to be upside-down! Making a plot like the one above is a great way to check our intution.
+
+**However, this is not a problem.** Recall that, in our `xarray.Dataset`, the `lats` coordinates go from -90 (south latitude) to +90 (north latitude). We want our latitudes grid to match the coordinates of the existing `xarray.Dataset` because that is how the data variables are also structured. We can verify this by looking at the raw `values` of one of those variables.
+-->
+#### &#x1F6A9; <span style="color:red">ልብ ይበሉ</span>
+
+ኬክሮሶቻችን የተገለበጡ ይመስላሉ! ከላይ እንዳለው ያለ ግራፍ መሥራት ግምታችንን (intuition) ለማረጋገጥ ጥሩ መንገድ ነው።
+
+**ሆኖም ይህ ችግር አይደለም።** በ`xarray.Dataset`ችን ውስጥ የ`lats` መጋጠሚያዎች ከ-90 (የደቡብ ኬክሮስ) እስከ +90 (የሰሜን ኬክሮስ) እንደሚሄዱ ያስታውሱ። የመረጃ ተለዋዋጮቹም በዚሁ መንገድ የተዋቀሩ ስለሆኑ፣ የኬክሮስ ፍርግርጋችን ከነባሩ `xarray.Dataset` መጋጠሚያዎች ጋር እንዲዛመድ እንፈልጋለን። ይህንንም ከእነዚያ ተለዋዋጮች የአንዱን ጥሬ `values` በመመልከት ማረጋገጥ እንችላለን።
+
+<<<SEG c51 markdown>>>
+<!-- EN
+**Hence, when we add the latitude grid to our `xarray.Dataset` as a new variable, we'll want to tell `xarray` what the corresponding axes of the grid are.** Below, we do this by providing assigning a *tuple* to the new `"lat_grid"` variable:
+
+- The first element of the tuple is another tuple, `('lat', 'lon')` that specifies the order and name of the axes. These should be axes that already exist in the `ds` Dataset.
+- The second element, `lats`, is our grid of latitudes.
+
+Below, the new `"lat_grid"` variable is shown as having `(lat, lon)` dimensions.
+-->
+**ስለዚህ የኬክሮስ ፍርግርጉን እንደ አዲስ ተለዋዋጭ ወደ `xarray.Dataset`ችን ስንጨምር፣ የፍርግርጉ ተዛማጅ ዘንጎች የትኞቹ እንደሆኑ ለ`xarray` መንገር ይኖርብናል።** ከታች፣ ይህንን የምናደርገው ለአዲሱ `"lat_grid"` ተለዋዋጭ አንድ *ቱፕል (tuple)* በመመደብ ነው፦
+
+- የቱፕሉ የመጀመሪያው አባል ሌላ ቱፕል ነው፤ ይህም የዘንጎቹን ቅደም ተከተልና ስም የሚገልጸው `('lat', 'lon')` ነው። እነዚህ ዘንጎች በ`ds` Dataset ውስጥ ቀድሞውኑ ያሉ መሆን አለባቸው።
+- ሁለተኛው አባል፣ `lats`፣ የኬክሮስ ፍርግርጋችን ነው።
+
+ከታች፣ አዲሱ `"lat_grid"` ተለዋዋጭ `(lat, lon)` ልኬቶች (dimensions) እንዳሉት ይታያል።
+
+<<<SEG c53 markdown>>>
+<!-- EN
+However, the other data variables (e.g., `T2MMIN`, `T2MMAX`) have `(time, lat, lon)` dimensions. It will be much easier to do some computations later if `"lat_grid"` has the same dimensions as all the other data variables.
+-->
+ሆኖም ሌሎቹ የመረጃ ተለዋዋጮች (ለምሳሌ፣ `T2MMIN`፣ `T2MMAX`) `(time, lat, lon)` ልኬቶች አሏቸው። `"lat_grid"` ከሌሎቹ የመረጃ ተለዋዋጮች ጋር ተመሳሳይ ልኬቶች ቢኖሩት፣ በኋላ አንዳንድ ስሌቶችን መሥራት እጅግ ቀላል ይሆናል።
+
+<<<SEG c56 markdown>>>
+<!-- EN
+**Now we have latitude for every pixel. What about day-of-year?** Fortunately, this is easy to derive from our `time` coordinates because they are represented as the `xarray` `datetime64[ns]` data type and therefore have date-time components like `'month'` and `'dayofyear'`. [You can read more about date-time components here.](https://docs.xarray.dev/en/stable/user-guide/time-series.html#datetime-components)
+-->
+**አሁን ለእያንዳንዱ ፒክሰል ኬክሮስ አለን። የዓመቱ ቀንስ?** እንደ እድል ሆኖ፣ ይህንን ከ`time` መጋጠሚያዎቻችን ማውጣት ቀላል ነው፤ ምክንያቱም መጋጠሚያዎቹ በ`xarray` `datetime64[ns]` የመረጃ ዓይነት የተወከሉ በመሆናቸው እንደ `'month'` እና `'dayofyear'` ያሉ የቀን-ሰዓት ክፍሎች አሏቸው። [ስለ ቀን-ሰዓት ክፍሎች እዚህ ተጨማሪ ማንበብ ይችላሉ።](https://docs.xarray.dev/en/stable/user-guide/time-series.html#datetime-components)
+
+<<<SEG c58 markdown>>>
+<!-- EN
+---
+
+## Applying a function to independent chunks
+
+Now that we have the data needed to compute TOA radiation, let's test our `toa_radiation()` function using data from a single date.
+-->
+---
+
+## ፋንክሽንን ራሳቸውን በቻሉ ቁራጮች ላይ መተግበር
+
+የTOA ጨረርን ለማስላት የሚያስፈልገንን መረጃ አሁን ስላገኘን፣ የአንድ ቀን መረጃን በመጠቀም የ`toa_radiation()` ፋንክሽናችንን እንፈትሽ።
+
+<<<SEG c60 markdown>>>
+<!-- EN
+Our result has a shape of `(1, 361, 576)` because our input `"lat_grid"` and `"time.dayofyear"` data arrays have that same shape.
+
+We could easily add this result to our `xarray.Dataset`, `test`, using assignment:
+-->
+የግብዓት `"lat_grid"` እና `"time.dayofyear"` የመረጃ አሬይዎቻችን `(1, 361, 576)` ቅርጽ ስላላቸው ውጤታችንም ተመሳሳይ ቅርጽ አለው።
+
+ይህንን ውጤት በምደባ (assignment) በቀላሉ `test` ወደሚባለው `xarray.Dataset`ችን መጨመር እንችላለን፦
+
+<<<SEG c62 markdown>>>
+<!-- EN
+In this case, the variable `rad` is already an `xarray.DataArray` with the proper dimensions. However, it's a good idea to review the more general way to add a data variable to an `xarray.Dataset`, where we specify the names and the order of the dimensions:
+-->
+በዚህ ሁኔታ፣ `rad` የሚባለው ተለዋዋጭ ቀድሞውኑ ተገቢ ልኬቶች ያሉት `xarray.DataArray` ነው። ሆኖም የልኬቶቹን ስሞችና ቅደም ተከተል በመግለጽ የመረጃ ተለዋዋጭን ወደ `xarray.Dataset` የምንጨምርበትን አጠቃላይ መንገድ መከለስ ጥሩ ሐሳብ ነው፦
+
+<<<SEG c63.L1.C0 comment>>>
+<!-- EN
+# NOTE: When rad is already an xarray.DataArray, we need to write rad.data
+-->
+# ማሳሰቢያ፦ rad ቀድሞውኑ xarray.DataArray ሲሆን rad.data ብለን መጻፍ አለብን
+
+<<<SEG c64 markdown>>>
+<!-- EN
+Let's plot the result to check if everything makes sense. We can see that TOA radiation is highest in the northern hemisphere, along a latitude band of about 25 N latitude, which makes sense for this time of year (May).
+-->
+ሁሉም ነገር ትርጉም ያለው መሆኑን ለማረጋገጥ ውጤቱን በግራፍ እናሳይ። የTOA ጨረር ከፍተኛ የሆነው በሰሜናዊው ንፍቀ ክበብ፣ በ25 ዲግሪ ሰሜን ኬክሮስ አካባቢ ባለ የኬክሮስ ቀበቶ ላይ መሆኑን እናያለን፤ ይህም ለዚህ የዓመቱ ወቅት (ሜይ) ትርጉም ያለው ነው።
+
+<<<SEG c66 markdown>>>
+<!-- EN
+**How can we apply what we just did to the entire dataset?** Well, we didn't need to subset the dataset to a single day, as we did above. 
+
+&#x1F449; **However, if our time-series dataset was very long, we might want to think about how best to take advantage of concurrency.** That is, we know that our problem (computing TOA radiation) is independent over space and time: the result of the calculation doesn't depend on adjacent pixels or adjacent time steps. This is a type of problem referred to as **embarassingly parallel** because, in theory, we could have an indefinitely large number of tasks executing in parallel without affecting the result.
+
+Before we try take advantage of concurrency, let's review how `xarray` is currently chunking our data.
+-->
+**ያደረግነውን በመላው የመረጃ ስብስብ ላይ እንዴት ልንተገብረው እንችላለን?** እንግዲህ፣ ከላይ እንዳደረግነው የመረጃ ስብስቡን ወደ አንድ ቀን መቀነስ አያስፈልገንም ነበር።
+
+&#x1F449; **ሆኖም የጊዜ ተከታታይ (time-series) የመረጃ ስብስባችን በጣም ረጅም ቢሆን ኖሮ፣ ተጓዳኝነትን በተሻለ ሁኔታ እንዴት መጠቀም እንደምንችል ማሰብ ሊያስፈልገን ይችላል።** ይኸውም፣ ችግራችን (የTOA ጨረርን ማስላት) በቦታም ሆነ በጊዜ ራሱን የቻለ መሆኑን እናውቃለን፤ የስሌቱ ውጤት በአጎራባች ፒክሰሎች ወይም በአጎራባች የጊዜ እርምጃዎች ላይ አይመሠረትም። እንዲህ ያለው የችግር ዓይነት **embarrassingly parallel** (በቀላሉ በትይዩ ሊሠራ የሚችል) ይባላል፤ ምክንያቱም በንድፈ ሐሳብ ደረጃ ውጤቱን ሳይነካ ገደብ የለሽ ብዛት ያላቸውን ሥራዎች በትይዩ ማስኬድ እንችላለን።
+
+ተጓዳኝነትን ለመጠቀም ከመሞከራችን በፊት፣ `xarray` በአሁኑ ጊዜ መረጃችንን እንዴት እየከፋፈለ እንዳለ እንከልስ።
+
+<<<SEG c68 markdown>>>
+<!-- EN
+Whoops. Our new `"lat_grid"` dataset doesn't actually have any chunks. Let's go ahead and make some. The simplest approach would be to let each time step (each day) be a different chunk. The `'lat'` and `'lon'` dimensions can be set to `'auto'` to indicate we don't care how `xarray` chunks them.
+-->
+ውይ! አዲሱ `"lat_grid"` የመረጃ ስብስባችን ምንም ቁራጭ የለውም። እንግዲያው ጥቂት ቁራጮችን እንፍጠር። ቀላሉ መንገድ እያንዳንዱ የጊዜ እርምጃ (እያንዳንዱ ቀን) የተለየ ቁራጭ እንዲሆን ማድረግ ነው። `xarray` የ`'lat'` እና የ`'lon'` ልኬቶችን እንዴት ቢከፋፍላቸው ግድ እንደማይሰጠን ለማመልከት፣ እነዚህን ልኬቶች `'auto'` ብለን ማስቀመጥ እንችላለን።
+
+<<<SEG c69.L1.C0 comment>>>
+<!-- EN
+# The size of the 'time' axis in each chunk should be 1: a different chunk for each time step
+-->
+# በእያንዳንዱ ቁራጭ ውስጥ የ'time' ዘንግ መጠን 1 መሆን አለበት፤ ማለትም ለእያንዳንዱ የጊዜ እርምጃ የተለየ ቁራጭ
+
+<<<SEG c70 markdown>>>
+<!-- EN
+### Mapping an arbitrary function
+
+Now we're ready to apply a function to our independent chunks. With **concurrent processing,** we call this **mapping** a function over independent subsets of our data. In `xarray`, those independent subsets are called either **chunks** or **blocks** (confusingly, `xarray` uses both terms to refer to the same thing). Hence, [the function we want to use to assign a task to independent chunks is called `xarray.map_blocks()`.](https://docs.xarray.dev/en/stable/generated/xarray.map_blocks.html)
+
+Consider the example below, where we have an arbitrary function called `my_function()`. This function takes an `xarray.Dataset` as its single argument and returns a modified version of the `"lat_grid"` variable.
+
+When we map `my_function()` over the independent blocks (chunks), the result is clearly a data cube with the same shape and dimensions.
+-->
+### ማንኛውንም ፋንክሽን ማፕ ማድረግ
+
+አሁን አንድን ፋንክሽን ራሳቸውን በቻሉ ቁራጮቻችን ላይ ለመተግበር ዝግጁ ነን። በ**ተጓዳኝ ማቀናበር (concurrent processing)** ይህንን ተግባር ፋንክሽንን ራሳቸውን በቻሉ የመረጃችን ንዑስ ክፍሎች ላይ **ማፕ ማድረግ (mapping)** እንለዋለን። በ`xarray` ውስጥ እነዚህ ራሳቸውን የቻሉ ንዑስ ክፍሎች **ቁራጮች (chunks)** ወይም **ብሎኮች (blocks)** ይባላሉ (ግራ በሚያጋባ ሁኔታ፣ `xarray` ሁለቱንም ቃላት ለአንድ ነገር ይጠቀማል)። ስለዚህ [ራሳቸውን ለቻሉ ቁራጮች ሥራ ለመመደብ የምንጠቀምበት ፋንክሽን `xarray.map_blocks()` ይባላል።](https://docs.xarray.dev/en/stable/generated/xarray.map_blocks.html)
+
+`my_function()` የሚባል አንድ የዘፈቀደ (arbitrary) ፋንክሽን የያዘውን ከታች ያለውን ምሳሌ ይመልከቱ። ይህ ፋንክሽን አንድ `xarray.Dataset`ን እንደ ብቸኛ አርጊዩመንቱ ይቀበልና የ`"lat_grid"` ተለዋዋጭን የተሻሻለ ቅጂ ይመልሳል።
+
+`my_function()`ን ራሳቸውን በቻሉ ብሎኮች (ቁራጮች) ላይ ማፕ ስናደርግ፣ ውጤቱ ተመሳሳይ ቅርጽና ልኬቶች ያሉት የመረጃ ኪዩብ መሆኑ በግልጽ ይታያል።
+
+<<<SEG c71.L1.C0 comment>>>
+<!-- EN
+# Trivial function that multiplies latitudes by two
+-->
+# ኬክሮሶችን በሁለት የሚያባዛ ቀላል ፋንክሽን
+
+<<<SEG c72 markdown>>>
+<!-- EN
+Again, note how fast that code was executed. Rememeber that `xarray` uses **lazy evaluation** and nothing has happened yet. We need to call the `compute()` method to tell `xarray` we're ready to actually load the data into memory and perform our computation.
+-->
+በድጋሚ፣ ኮዱ ምን ያህል በፍጥነት እንደተፈጸመ ልብ ይበሉ። `xarray` **የዘገየ ስሌትን** እንደሚጠቀምና እስካሁን ምንም እንዳልተከናወነ ያስታውሱ። መረጃውን በትክክል ወደ ሜሞሪ ለመጫንና ስሌታችንን ለመሥራት ዝግጁ መሆናችንን ለ`xarray` ለመንገር የ`compute()` ሜተድን መጥራት አለብን።
+
+<<<SEG c74 markdown>>>
+<!-- EN
+Now let's consider our `toa_radiation()` function. That function doesn't know anything about `xarray` variables; it assumes we are calling it with numbers or `numpy` arrays. So, we need to first create a function that wraps `toa_radiation()`, as below.
+-->
+አሁን የ`toa_radiation()` ፋንክሽናችንን እንመልከት። ያ ፋንክሽን ስለ `xarray` ተለዋዋጮች ምንም አያውቅም፤ የምንጠራው በቁጥሮች ወይም በ`numpy` አሬይዎች እንደሆነ ይገምታል። ስለዚህ በመጀመሪያ ከታች እንዳለው `toa_radiation()`ን የሚጠቀልል (wrap የሚያደርግ) ፋንክሽን መፍጠር አለብን።
+
+<<<SEG c76 markdown>>>
+<!-- EN
+Again, we need to follow `map_blocks()` with `compute()` if we are ready to do the computation.
+-->
+በድጋሚ፣ ስሌቱን ለመሥራት ዝግጁ ከሆንን ከ`map_blocks()` በኋላ `compute()`ን መጥራት አለብን።
+
+<<<SEG c79 markdown>>>
+<!-- EN
+If we plot the same time step as before, we can see that we got the same result.
+-->
+ቀደም ሲል የተመለከትነውን የጊዜ እርምጃ በድጋሚ በግራፍ ብናሳይ፣ ተመሳሳይ ውጤት እንዳገኘን እናያለን።
+
+<<<SEG c81 markdown>>>
+<!-- EN
+&#x1F449; One last thing we need to do is a unit conversion. $R_A$ should be multiplied by 0.408 to convert it from [MJ m-2 day-1] to [mm day-1]. Let's go ahead and store this result in our `xarray.Dataset` as well, calling the variable `'toa_radiation'`.
+-->
+&#x1F449; መሥራት ያለብን አንድ የመጨረሻ ነገር የአሃድ ለውጥ ነው። $R_A$ን ከ[MJ m-2 day-1] ወደ [mm day-1] ለመቀየር በ0.408 ማባዛት አለብን። ይህንንም ውጤት `'toa_radiation'` የሚል ስም በመስጠት በ`xarray.Dataset`ችን ውስጥ እናስቀምጠው።
+
+<<<SEG c82.L1.C0 comment>>>
+<!-- EN
+# Converting TOA Radiation from [MJ m-2 day-1] to [mm H2O day-1]
+-->
+# የTOA ጨረርን ከ[MJ m-2 day-1] ወደ [mm H2O day-1] መቀየር
+
+<<<SEG c83 markdown>>>
+<!-- EN
+#### &#x1F3AF; Best Practice
+
+**We now have all the data we need to compute PET, on a consistent global grid, as a single `xarray.Dataset`! Let's make sure to include some field-level metadata, in case we end up sharing this dataset with others.**
+-->
+#### &#x1F3AF; ምርጥ ተሞክሮ
+
+**አሁን PETን ለማስላት የሚያስፈልገንን መረጃ ሁሉ፣ ወጥ በሆነ ዓለም አቀፍ ፍርግርግ ላይ፣ በአንድ `xarray.Dataset` ውስጥ አግኝተናል! ይህንን የመረጃ ስብስብ ከሌሎች ጋር ልንጋራ ስለምንችል፣ የመስክ ደረጃ ሜታዳታ (field-level metadata) ማካተታችንን እናረጋግጥ።**
+
+<<<SEG c85 markdown>>>
+<!-- EN
+There are currently no attributes. We should at least make one that clarifies the measurement units of our `'toa_radiation'` field.
+-->
+በአሁኑ ጊዜ ምንም ባሕርያት (attributes) የሉም። ቢያንስ የ`'toa_radiation'` መስካችንን የመለኪያ አሃዶች የሚያብራራ አንድ ባሕርይ መፍጠር አለብን።
+
+<<<SEG c87 markdown>>>
+<!-- EN
+--- 
+
+## Profiling computational resources
+
+Combining `xarray` and `dask` together makes it easy to use concurrent processing. However, computers are still pretty fast, and there may be several tasks we want to complete that run very quickly on a single CPU, even if the dataset is large. Concurrent processing may be unnecessary.
+
+#### &#x1F3AF; Best Practice
+
+In general, we should **profile** the resource requirements of a computational workflow before we implement concurrent processing or some other solution. How long does it take to run? How much memory does it require? We should answer these questions first instead of assuming it will take too long, or it won't fit into memory.
+
+In this case, because we're still learning, we're using a dataset that is small enough to fit into memory. We know this because, when we open the dataset using `open_mfdataset()`, `xarray` will always show us how much memory each `xarray.DataArray` requires. Below, we can see that a single MERRA-2 variable requires only about 96.77 MB.
+-->
+---
+
+## የኮምፒውቲንግ ሀብት ፍጆታን መለካት
+
+`xarray`ን እና `dask`ን አጣምሮ መጠቀም ተጓዳኝ ማቀናበርን ቀላል ያደርገዋል። ሆኖም ኮምፒውተሮች አሁንም በጣም ፈጣን ናቸው፤ የመረጃ ስብስቡ ትልቅ ቢሆንም እንኳ በአንድ CPU በጣም በፍጥነት የሚጠናቀቁ በርካታ ሥራዎች ሊኖሩን ይችላሉ። ስለዚህ ተጓዳኝ ማቀናበር ላያስፈልግ ይችላል።
+
+#### &#x1F3AF; ምርጥ ተሞክሮ
+
+በአጠቃላይ፣ ተጓዳኝ ማቀናበርን ወይም ሌላ መፍትሔን ከመተግበራችን በፊት የአንድን የኮምፒውቲንግ የሥራ ሂደት የሀብት ፍላጎት **መለካት (profile)** አለብን። ለማስኬድ ምን ያህል ጊዜ ይወስዳል? ምን ያህል ሜሞሪ ይፈልጋል? በጣም ረጅም ጊዜ ይወስዳል ወይም ሜሞሪ ውስጥ አይበቃም ብለን ከመገመት ይልቅ፣ በመጀመሪያ እነዚህን ጥያቄዎች መመለስ አለብን።
+
+በዚህ ጉዳይ፣ ገና እየተማርን ስለሆነ ሜሞሪ ውስጥ ሊበቃ የሚችል አነስተኛ የመረጃ ስብስብ እየተጠቀምን ነው። ይህንን የምናውቀው የመረጃ ስብስቡን በ`open_mfdataset()` ስንከፍት፣ `xarray` እያንዳንዱ `xarray.DataArray` ምን ያህል ሜሞሪ እንደሚፈልግ ሁልጊዜ ስለሚያሳየን ነው። ከታች፣ አንድ የMERRA-2 ተለዋዋጭ የሚፈልገው 96.77 MB ገደማ ብቻ መሆኑን እናያለን።
+
+<<<SEG c89 markdown>>>
+<!-- EN
+**Our task is clearly not limited by memory size; that is, it's not *memory-bound.*** But is it CPU-bound? One way we can answer that question is to time how long it takes to run on a small part of the dataset. For example, let's try running a single day.
+-->
+**ሥራችን በሜሞሪ መጠን እንደማይገደብ ግልጽ ነው፤ ማለትም *በሜሞሪ የተገደበ (memory-bound)* አይደለም።** ግን በCPU የተገደበ ነው? ለዚህ ጥያቄ መልስ የምናገኝበት አንዱ መንገድ፣ በመረጃ ስብስቡ ትንሽ ክፍል ላይ ለማስኬድ ምን ያህል ጊዜ እንደሚወስድ መለካት ነው። ለምሳሌ፣ አንድ ቀን ብቻ ለማስኬድ እንሞክር።
+
+<<<SEG c90.L1.C0 comment>>>
+<!-- EN
+# Note there is exactly one chunk; i.e., the subsequent computation will not use more than one process
+-->
+# በትክክል አንድ ቁራጭ ብቻ እንዳለ ልብ ይበሉ፤ ማለትም ቀጣዩ ስሌት ከአንድ ፕሮሰስ (process) በላይ አይጠቀምም
+
+<<<SEG c91 markdown>>>
+<!-- EN
+Below, we've re-written the `potential_et()` function so that it works with a MERRA-2 `xarray.Dataset`.
+-->
+ከታች፣ የ`potential_et()` ፋንክሽንን ከMERRA-2 `xarray.Dataset` ጋር እንዲሠራ አድርገን እንደገና ጽፈነዋል።
+
+<<<SEG c93 markdown>>>
+<!-- EN
+### Measuring the wall time of a task with `timeit`
+
+We can use Python's built-in `timeit` module to time how long it takes to run a block of code. `timeit` will report the **wall time** for our task: the time that would be elapsed by a wall clock while the task is running. The **wall time** is usually what we're interested in when we are evaluating how long it will take to complete a task and whether it is worth trying to divide that task among multiple (concurrent) processes.
+
+&#x1F449; If we want to use `timeit` inside a Jupyter Notebook, we can just add the magic command `%%timeit` to the top of the Python code block we want to time.
+-->
+<a id="Measuring-the-wall-time-of-a-task-with-timeit"></a>
+
+### የአንድን ሥራ የግድግዳ ሰዓት ጊዜ በ`timeit` መለካት
+
+አንድን የኮድ ብሎክ ለማስኬድ ምን ያህል ጊዜ እንደሚወስድ ለመለካት በPython ውስጥ አብሮ የሚመጣውን (built-in) `timeit` ሞጁል መጠቀም እንችላለን። `timeit` የሥራችንን **የግድግዳ ሰዓት ጊዜ (wall time)** ይነግረናል፤ ይህም ሥራው እየተከናወነ ሳለ በግድግዳ ሰዓት ላይ የሚያልፈው ጊዜ ነው። አንድን ሥራ ለመጨረስ ምን ያህል ጊዜ እንደሚወስድ፣ እንዲሁም ሥራውን ለብዙ (ተጓዳኝ) ፕሮሰሶች መከፋፈል ይጠቅማል ወይ የሚለውን ስንገመግም፣ ብዙውን ጊዜ የምንፈልገው **የግድግዳ ሰዓት ጊዜን** ነው።
+
+&#x1F449; `timeit`ን በJupyter Notebook ውስጥ ለመጠቀም ከፈለግን፣ ጊዜውን ልንለካው በምንፈልገው የPython ኮድ ብሎክ አናት ላይ `%%timeit` የሚለውን ማጂክ ትዕዛዝ (magic command) መጨመር ብቻ በቂ ነው።
+
+<<<SEG c95 markdown>>>
+<!-- EN
+**But wait!** Remember that `xarray` uses **lazy evaluation.** We need to add a call to `compute()` to make sure we're actually measuring the processing time.
+-->
+**ግን ቆይ!** `xarray` **የዘገየ ስሌትን** እንደሚጠቀም ያስታውሱ። የማቀናበሪያውን ጊዜ በትክክል እየለካን መሆናችንን ለማረጋገጥ `compute()`ን መጥራት አለብን።
+
+<<<SEG c97 markdown>>>
+<!-- EN
+[The `timeit` module](https://docs.python.org/3/library/timeit.html) will actually run the code cell multiple times to get an average of how long it took each time. The time it takes will be different for different machines but, on at least one machine we tried this on, it took about 20 milliseconds (20 ms).
+
+**If we want to know how long it would take to run `potential_et()` on the entire dataset using a single process,** we can make an initial esitmate by multiplying the number of chunks (number of time steps) by the time it took to run a single chunk, `first_day`.
+-->
+[የ`timeit` ሞጁል](https://docs.python.org/3/library/timeit.html) በእያንዳንዱ ጊዜ ምን ያህል እንደወሰደ አማካዩን ለማግኘት የኮድ ሴሉን በእርግጥ ብዙ ጊዜ ያስኬደዋል። የሚወስደው ጊዜ እንደ ኮምፒውተሩ ይለያያል፤ ሆኖም ይህንን በሞከርንበት ቢያንስ በአንድ ኮምፒውተር ላይ 20 ሚሊሰከንድ (20 ms) ገደማ ወስዷል።
+
+**`potential_et()`ን በአንድ ፕሮሰስ ብቻ በመላው የመረጃ ስብስብ ላይ ለማስኬድ ምን ያህል ጊዜ እንደሚወስድ ማወቅ ከፈለግን**፣ የቁራጮችን ብዛት (የጊዜ እርምጃዎችን ብዛት) አንድ ቁራጭን፣ ማለትም `first_day`ን፣ ለማስኬድ በወሰደው ጊዜ በማባዛት የመጀመሪያ ግምት ማግኘት እንችላለን።
+
+<<<SEG c99 markdown>>>
+<!-- EN
+So, it would take only about 2.4 seconds. Because we're working with a smaller dataset for teaching purposes, and because `potential_et()` is still a relatively simple function, processing the entire dataset will be fast.
+
+Let's run `potential_et()` over the entire dataset.
+-->
+ስለዚህ 2.4 ሰከንድ ገደማ ብቻ ይወስዳል ማለት ነው። ለማስተማሪያነት አነስ ያለ የመረጃ ስብስብ እየተጠቀምን ስለሆነና `potential_et()` አሁንም በአንጻራዊነት ቀላል ፋንክሽን ስለሆነ፣ መላውን የመረጃ ስብስብ ማቀናበር ፈጣን ይሆናል።
+
+`potential_et()`ን በመላው የመረጃ ስብስብ ላይ እናስኪደው።
+
+<<<SEG c101 markdown>>>
+<!-- EN
+&#x1F449; **Actually, it took a lot less than 2.4 seconds to run `potential_et()` over the entire dataset. Why?** Our estimate based on running a single chunk will always be an overestimate because software like `xarray` and the Python interpreter itself will often figure out ways to optimize a task that is executed in a loop, which is essentially what is happening when we run `potential_et()` over multiple chunks using a single CPU.
+
+Now, let's compare the single-CPU wall time to a multiple-CPU wall time, below.
+-->
+&#x1F449; **በእርግጥ `potential_et()`ን በመላው የመረጃ ስብስብ ላይ ለማስኬድ ከ2.4 ሰከንድ በጣም ያነሰ ጊዜ ወሰደ። ለምን?** አንድን ቁራጭ በማስኬድ ላይ የተመሠረተው ግምታችን ሁልጊዜ ከእውነተኛው የበለጠ ይሆናል፤ ምክንያቱም እንደ `xarray` ያሉ ሶፍትዌሮችና የPython ኢንተርፕሪተር ራሱ በሉፕ (loop) ውስጥ የሚፈጸምን ሥራ የሚያፋጥኑባቸውን መንገዶች ብዙ ጊዜ ያገኛሉ። `potential_et()`ን በአንድ CPU በብዙ ቁራጮች ላይ ስናስኬድ በመሠረቱ እየሆነ ያለው ይኸው ነው።
+
+አሁን ከታች የአንድ CPU የግድግዳ ሰዓት ጊዜን ከብዙ CPUዎች የግድግዳ ሰዓት ጊዜ ጋር እናወዳድር።
+
+<<<SEG c103 markdown>>>
+<!-- EN
+&#x1F449; **Now our task runs even slower! What happened?** This is because, when we use multiple CPUs or **concurrent processes,** there is a certain amount of overhead associated with scheduling a task and collecting the results. Some of that overhead might include multiple processes (CPUs) waiting on their turn to read or write data, as one example. When our task, `potential_et()`, is already quite fast (as we saw above), this overhead can be significant compared to the time it actually takes to run the task.
+
+Multi-process overhead can also be significant when there is a large number of chunks, because the scheduler has more work to do in coordinating the workload for each process. **Selecting the right chunk size is a balance.** If chunks are too large, there won't be much of a decrease in **wall time** associated with **concurrent processing** because fewer processes are being used. Memory might also be an issue with large chunks. But if chunks are too small, then processes (CPUs) will often be waiting for new data.
+
+[Read more about chunk size and concurrency here.](https://docs.xarray.dev/en/stable/user-guide/dask.html#chunking-and-performance)
+-->
+&#x1F449; **አሁን ሥራችን ይበልጥ ቀርፋፋ ሆነ! ምን ተፈጠረ?** ይህ የሆነው ብዙ CPUዎችን ወይም **ተጓዳኝ ፕሮሰሶችን (concurrent processes)** ስንጠቀም ሥራን ከማደላደልና ውጤቶችን ከመሰብሰብ ጋር የተያያዘ የተወሰነ ተጨማሪ ጫና (overhead) ስላለ ነው። ለምሳሌ፣ ከዚህ ተጨማሪ ጫና ውስጥ ከፊሉ ብዙ ፕሮሰሶች (CPUዎች) መረጃ ለማንበብ ወይም ለመጻፍ ተራቸውን መጠበቃቸው ሊሆን ይችላል። ሥራችን፣ `potential_et()`፣ ቀድሞውኑ በጣም ፈጣን ሲሆን (ከላይ እንዳየነው)፣ ይህ ተጨማሪ ጫና ሥራውን ለማስኬድ ከሚወስደው ትክክለኛ ጊዜ ጋር ሲነጻጸር ከፍተኛ ሊሆን ይችላል።
+
+የቁራጮች ብዛት በጣም ብዙ ሲሆንም የብዙ ፕሮሰሶች ተጨማሪ ጫና ከፍተኛ ሊሆን ይችላል፤ ምክንያቱም የሥራ አደላዳዩ (scheduler) የእያንዳንዱን ፕሮሰስ የሥራ ድርሻ ለማስተባበር ብዙ ሥራ ይኖርበታል። **ትክክለኛውን የቁራጭ መጠን መምረጥ ሚዛን መጠበቅን ይጠይቃል።** ቁራጮች በጣም ትልቅ ከሆኑ፣ ጥቂት ፕሮሰሶች ብቻ ጥቅም ላይ ስለሚውሉ **ተጓዳኝ ማቀናበር** **የግድግዳ ሰዓት ጊዜን** ብዙም አይቀንስም። ትልልቅ ቁራጮች የሜሞሪ ችግርም ሊያስከትሉ ይችላሉ። ቁራጮች በጣም ትንሽ ከሆኑ ግን፣ ፕሮሰሶች (CPUዎች) አዲስ መረጃ በመጠበቅ ብዙ ጊዜ ያሳልፋሉ።
+
+[ስለ ቁራጭ መጠንና ተጓዳኝነት እዚህ ተጨማሪ ያንብቡ።](https://docs.xarray.dev/en/stable/user-guide/dask.html#chunking-and-performance)
+
+<<<SEG c104 markdown>>>
+<!-- EN
+#### &#x1F6A9; <span style="color:red">Pay Attention</span>
+
+**When we use the `%%timeit` magic command in a code cell, it can interfere with variable assignment.** In general, we should only use `%%timeit` to estimate the wall time. If we wanted to get the *result* of a computation, we should run it in a code cell *without* the `%%timeit` magic command.
+-->
+#### &#x1F6A9; <span style="color:red">ልብ ይበሉ</span>
+
+**በአንድ የኮድ ሴል ውስጥ የ`%%timeit` ማጂክ ትዕዛዝን ስንጠቀም፣ በተለዋዋጭ ምደባ (variable assignment) ላይ ጣልቃ ሊገባ ይችላል።** በአጠቃላይ `%%timeit`ን መጠቀም ያለብን የግድግዳ ሰዓት ጊዜን ለመገመት ብቻ ነው። የአንድን ስሌት *ውጤት* ማግኘት ከፈለግን፣ ስሌቱን የ`%%timeit` ማጂክ ትዕዛዝ *በሌለበት* የኮድ ሴል ውስጥ ማስኬድ አለብን።
+
+<<<SEG c105.L3.C0 comment>>>
+<!-- EN
+# If we applied a custom function, the result might inherit its name from
+-->
+# ብጁ (custom) ፋንክሽን ከተገበርን፣ ውጤቱ ስሙን ከነባር የግብዓት ተለዋዋጭ
+
+<<<SEG c105.L4.C0 comment>>>
+<!-- EN
+#   an existing input variable; we can reset the name this way
+-->
+#   ሊወርስ ይችላል፤ ስሙን በዚህ መንገድ እንደገና ማስቀመጥ እንችላለን
+
+<<<SEG c106 markdown>>>
+<!-- EN
+Read more about the `timeit` module here:
+
+- https://docs.python.org/3/library/timeit.html
+- https://sjvrijn.github.io/2019/09/28/how-to-timeit.html
+-->
+ስለ `timeit` ሞጁል እዚህ ተጨማሪ ያንብቡ፦
+
+- https://docs.python.org/3/library/timeit.html
+- https://sjvrijn.github.io/2019/09/28/how-to-timeit.html
+
+<<<SEG c107 markdown>>>
+<!-- EN
+---
+-->
+---
+
+<<<SEG c108 markdown>>>
+<!-- EN
+## Inferring hydrologic drought
+
+We're now ready to use our PET calculation to study the drought in Tiaret.
+-->
+## ሃይድሮሎጂያዊ ድርቅን መገመት
+
+አሁን የPET ስሌታችንን በቲያሬት (Tiaret) ያለውን ድርቅ ለማጥናት ለመጠቀም ዝግጁ ነን።
+
+<<<SEG c109.L1.C0 comment>>>
+<!-- EN
+# Subset the global PET data to Tiaret
+-->
+# ዓለም አቀፉን የPET መረጃ ቲያሬትን ብቻ እንዲሸፍን መቀነስ (subset)
+
+<<<SEG c110 markdown>>>
+<!-- EN
+The PET time series tells us about how water loss (to the atmosphere) has changed. We can see that PET has increased over this time period, but this change includes expected seasonal changes as Earth's tilt changes.
+-->
+የPET የጊዜ ተከታታይ መረጃ (ወደ ከባቢ አየር የሚደረገው) የውሃ ብክነት እንዴት እንደተለወጠ ይነግረናል። በዚህ የጊዜ ወቅት PET እንደጨመረ እናያለን፤ ነገር ግን ይህ ለውጥ የምድር ዝንባሌ (ከፀሐይ አንጻር) በመለዋወጡ የሚጠበቁ ወቅታዊ ለውጦችን ያካትታል።
+
+<<<SEG c112 markdown>>>
+<!-- EN
+In order to calculate our hydrologic drought index (the precipitation-to-PET ratio), we need to again load the precipitation data from CHIRPS.
+-->
+ሃይድሮሎጂያዊ የድርቅ መለኪያችንን (የዝናብ-ለ-PET ጥምርታን) ለማስላት፣ የCHIRPS የዝናብ መረጃን እንደገና መጫን ያስፈልገናል።
+
+<<<SEG c113.L3.C0 comment>>>
+<!-- EN
+# Subset the CHIRPS data to Tiaret
+-->
+# የCHIRPS መረጃን ቲያሬትን ብቻ እንዲሸፍን መቀነስ (subset)
+
+<<<SEG c114 markdown>>>
+<!-- EN
+We want to combine these two datasets together but:
+
+- The CHIRPS precipitation data are monthly (mm month$^{-1}$)
+- The PET data we calculated from MERRA-2 are daily (mm day$^{-1}$)
+
+How can we resolve this difference in temporal resolution? We could sum the PET data to monthly time steps, but it would be better if we could preserve its finer temporal resolution. 
+
+Instead, let's re-sample the CHIRPS precipitation data to daily time steps. **We'll assume that total monthly precipitation is evenly distributed throughout each month.** We can achieve this easily using the `nearest()` method, which performs nearest-neighbor interpolation, essentially copying the monthly value to each day.
+-->
+እነዚህን ሁለት የመረጃ ስብስቦች ማጣመር እንፈልጋለን፤ ነገር ግን፦
+
+- የCHIRPS የዝናብ መረጃ ወርሃዊ ነው (mm month$^{-1}$)
+- ከMERRA-2 ያሰላነው የPET መረጃ ዕለታዊ ነው (mm day$^{-1}$)
+
+ይህንን የጊዜ ጥራት (temporal resolution) ልዩነት እንዴት መፍታት እንችላለን? የPET መረጃን ወደ ወርሃዊ የጊዜ እርምጃዎች ልንደምረው እንችላለን፤ ነገር ግን የበለጠ ዝርዝር የሆነውን የጊዜ ጥራቱን ብንጠብቅ የተሻለ ይሆናል።
+
+ይልቁንም የCHIRPS የዝናብ መረጃን ወደ ዕለታዊ የጊዜ እርምጃዎች ዳግም ናሙና እንውሰድ (re-sample)። **ጠቅላላ ወርሃዊ ዝናብ በየወሩ ውስጥ በእኩል እንደተሰራጨ እንገምታለን።** ይህንን በቀላሉ ማሳካት የምንችለው የቅርብ ጎረቤት ኢንተርፖሌሽን (nearest-neighbor interpolation) የሚሠራውን `nearest()` ሜተድ በመጠቀም ነው፤ ይህም በመሠረቱ ወርሃዊውን እሴት ወደ እያንዳንዱ ቀን ይገለብጣል።
+
+<<<SEG c115.L1.C0 comment>>>
+<!-- EN
+# Increasing the frequency of our monthly dataset to daily using nearest-neighbor interpolation
+-->
+# የቅርብ ጎረቤት ኢንተርፖሌሽንን በመጠቀም የወርሃዊ የመረጃ ስብስባችንን ድግግሞሽ ወደ ዕለታዊ ማሳደግ
+
+<<<SEG c116 markdown>>>
+<!-- EN
+**We must not forget to divide the result by 30 (days) to get the mean daily precipitation.** This is a simple approximation as some months don't have exactly 30 days.
+-->
+**አማካይ ዕለታዊ ዝናብን ለማግኘት ውጤቱን በ30 (ቀናት) ማካፈልን መዘንጋት የለብንም።** አንዳንድ ወራት በትክክል 30 ቀናት ስለሌሏቸው ይህ ቀላል ግምታዊ ስሌት (approximation) ነው።
+
+<<<SEG c118 markdown>>>
+<!-- EN
+We're now ready to compute the precipitation-to-PET ratio for Tiaret.
+-->
+አሁን ለቲያሬት የዝናብ-ለ-PET ጥምርታን ለማስላት ዝግጁ ነን።
+
+<<<SEG c119.L5.C0 comment>>>
+<!-- EN
+# Use the time coordinates as the X-axis values
+-->
+# የጊዜ መጋጠሚያዎችን እንደ X-ዘንግ እሴቶች መጠቀም
+
+<<<SEG c120 markdown>>>
+<!-- EN
+On its own, the graph above doesn't tell us how severe the drought in Tiaret is. Although precipitation in the region has replenished less than 5% of its lost water over the past few months, this could be part of the normal seasonal cycle. Actually, we know that January through April is a relatively wet period for Tiaret, but the question remains: **Can we compare this year to past years?**
+-->
+ከላይ ያለው ግራፍ ብቻውን በቲያሬት ያለው ድርቅ ምን ያህል የከፋ እንደሆነ አይነግረንም። ባለፉት ጥቂት ወራት በአካባቢው የዘነበው ዝናብ ከጠፋው ውሃ ውስጥ የተካው ከ5% ያነሰውን ብቻ ቢሆንም፣ ይህ የተለመደው ወቅታዊ ዑደት አካል ሊሆን ይችላል። በእርግጥ ከጃንዋሪ እስከ ኤፕሪል ለቲያሬት በአንጻራዊነት እርጥብ ወቅት መሆኑን እናውቃለን፤ ሆኖም ጥያቄው አሁንም ይቀራል፦ **ይህን ዓመት ካለፉት ዓመታት ጋር ማወዳደር እንችላለን?**
+
+<<<SEG c121 markdown>>>
+<!-- EN
+---
+
+## Summary
+
+- When we read in a dataset using `xarray.open_mfdataset()`, whether it consists of multiple files or not, the resulting `xarray.Dataset` is a representation of the entire dataset: it is not yet loaded into memory. The dataset is also automatically subset into **chunks,** or smaller pieces of data, based on our computer's resources. Those chunks could be processed independently using **concurrent processing,** where a single task is performed separately on each chunk, using one or more CPUs.
+
+- Computational resources include a computer's memory, the CPU clock speed (how quickly it can finish a task), and the file system read-write speed. Tasks that are mostly limited by each of these resources are called **memory-bound, CPU-bound,** and **Input-Output (IO)-bound tasks,** respectively.
+
+- **Vectorized** functions are functions that are written to work with inputs that could be either a single number or an array of numbers, such as a `numpy.ndarray` or `xarray.DataArray`. This helps to scale-up an analysis to arbitrarily large datasets. 
+
+- When using **concurrent processing,** the chunk size must be selected carefully. Too many small chunks may result in a lot of overhead. With too much overhead, a task might run slower with multiple processes than with a single process.
+
+- A custom function can be applied to multiple independent chunks, also called **blocks,** using `xarray.map_blocks()`.
+-->
+---
+
+## ማጠቃለያ
+
+- የመረጃ ስብስብን በ`xarray.open_mfdataset()` ስናነብ፣ ከብዙ ፋይሎች የተዋቀረም ይሁን አይሁን፣ የሚገኘው `xarray.Dataset` የመላው የመረጃ ስብስብ ውክልና ነው፤ ገና ወደ ሜሞሪ አልተጫነም። የመረጃ ስብስቡ በኮምፒውተራችን ሀብት ላይ ተመሥርቶ በራሱ ወደ **ቁራጮች**፣ ማለትም ወደ ትናንሽ የመረጃ ክፍሎች፣ ይከፋፈላል። እነዚያ ቁራጮች **በተጓዳኝ ማቀናበር** ራሳቸውን ችለው ሊቀናበሩ ይችላሉ፤ በዚህ ዘዴ አንድ ሥራ አንድ ወይም ከዚያ በላይ CPUዎችን በመጠቀም በእያንዳንዱ ቁራጭ ላይ በተናጠል ይፈጸማል።
+
+- የኮምፒውቲንግ ሀብቶች የኮምፒውተሩን ሜሞሪ፣ የCPU የሰዓት ፍጥነትን (አንድን ሥራ ምን ያህል በፍጥነት መጨረስ እንደሚችል) እና የፋይል ሥርዓቱን የማንበብና የመጻፍ ፍጥነትን ያካትታሉ። በዋናነት በእነዚህ ሀብቶች የሚገደቡ ሥራዎች በቅደም ተከተል **በሜሞሪ የተገደቡ (memory-bound)፣ በCPU የተገደቡ (CPU-bound)** እና **በግብዓት/ውጤት የተገደቡ (Input-Output (IO)-bound) ሥራዎች** ይባላሉ።
+
+- **ቬክተራይዝድ** ፋንክሽኖች ነጠላ ቁጥርም ሆነ እንደ `numpy.ndarray` ወይም `xarray.DataArray` ያለ የቁጥሮች አሬይ ሊሆኑ ከሚችሉ ግብዓቶች ጋር እንዲሠሩ ተደርገው የተጻፉ ፋንክሽኖች ናቸው። ይህም ትንተናን መጠናቸው ምንም ያህል ትልቅ ወደሆኑ የመረጃ ስብስቦች ለማስፋት ይረዳል።
+
+- **ተጓዳኝ ማቀናበርን** ስንጠቀም የቁራጭ መጠን በጥንቃቄ መመረጥ አለበት። በጣም ብዙ ትናንሽ ቁራጮች ከፍተኛ ተጨማሪ ጫና ሊያስከትሉ ይችላሉ። ተጨማሪ ጫናው በጣም ከበዛ፣ አንድ ሥራ በአንድ ፕሮሰስ ከሚሠራው ይልቅ በብዙ ፕሮሰሶች ሲሠራ ሊዘገይ ይችላል።
+
+- `xarray.map_blocks()`ን በመጠቀም አንድን ብጁ ፋንክሽን **ብሎኮች** ተብለውም በሚጠሩ ብዙ ራሳቸውን የቻሉ ቁራጮች ላይ መተግበር ይቻላል።
+
+<<<SEG c122 markdown>>>
+<!-- EN
+---
+
+### More resources
+
+- The National Center for Atmospheric Research (NCAR) has an excellent article on ["Using `dask` to scale up your data analysis."](https://ncar.github.io/Xarray-Dask-ESDS-2024/notebooks/02-dask-intro.html)
+- [Parallel computing with `dask`](docs.xarray.dev/en/stable/user-guide/dask.html)
+- Sander van Rijn's [tutorial on using the `timeit` module.](https://sjvrijn.github.io/2019/09/28/how-to-timeit.html)
+
+### References
+
+Bohr, Mark. 2007. "A 30-year retrospective on Dennard's MOSFET scaling paper." [https://www.eng.auburn.edu/~agrawvd/COURSE/READING/LOWP/Boh07.pdf](https://www.eng.auburn.edu/~agrawvd/COURSE/READING/LOWP/Boh07.pdf)
+
+Moore, Gordon E. 1965. "Cramming more components onto integrated circuits" *Electronics Magazine.*
+-->
+---
+
+### ተጨማሪ ምንጮች
+
+- የብሔራዊ የከባቢ አየር ምርምር ማዕከል (National Center for Atmospheric Research፣ NCAR) [«የመረጃ ትንተናዎን ለማስፋት `dask`ን መጠቀም»](https://ncar.github.io/Xarray-Dask-ESDS-2024/notebooks/02-dask-intro.html) በሚል ርዕስ ግሩም ጽሑፍ አዘጋጅቷል።
+- [ትይዩ ኮምፒውቲንግ በ`dask`](docs.xarray.dev/en/stable/user-guide/dask.html)
+- የSander van Rijn [`timeit` ሞጁልን ስለመጠቀም የተዘጋጀ አጋዥ ጽሑፍ (tutorial)።](https://sjvrijn.github.io/2019/09/28/how-to-timeit.html)
+
+### ዋቢዎች
+
+Bohr, Mark. 2007. "A 30-year retrospective on Dennard's MOSFET scaling paper." [https://www.eng.auburn.edu/~agrawvd/COURSE/READING/LOWP/Boh07.pdf](https://www.eng.auburn.edu/~agrawvd/COURSE/READING/LOWP/Boh07.pdf)
+
+Moore, Gordon E. 1965. "Cramming more components onto integrated circuits" *Electronics Magazine.*
